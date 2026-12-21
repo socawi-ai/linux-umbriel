@@ -5,9 +5,9 @@ set -Eeuo pipefail
 # apps.json as detached "steam://rungameid/<appid>" launchers, with cover
 # art pulled from Steam's public CDN (no SteamGridDB account needed).
 #
-# Fully standalone -- does not require fedora-umbriel-setup.sh to have been
-# run first. Steam and Sunshine are just expected to already be installed
-# by the time this runs.
+# Fully standalone -- does not require arch-umbriel-setup.sh or
+# fedora-umbriel-setup.sh to have been run first. Steam and Sunshine are
+# just expected to already be installed by the time this runs.
 #
 # Safe to re-run at any time (e.g. after installing/uninstalling games): it
 # only ever touches its own slice of apps.json -- entries whose "detached"
@@ -186,14 +186,26 @@ parse_args() {
   done
 }
 
+# Arch (pacman) or Fedora (dnf), whichever this is.
 suggest_install_cmd() {
-  printf 'sudo dnf install %s' "$1"
+  if have_command pacman; then
+    printf 'sudo pacman -S %s' "$1"
+  else
+    printf 'sudo dnf install %s' "$1"
+  fi
 }
 
-# Maps a generic dependency name to the Fedora package that provides it --
-# the package name differs from the command for a couple of these.
+# Maps a generic dependency name to the package that provides it on this
+# distro -- the package name differs from the command for a couple of these.
 package_name_for() {
   local tool="$1"
+  if have_command pacman; then
+    case "$tool" in
+      whiptail) printf 'libnewt' ;;
+      *) printf '%s' "$tool" ;;
+    esac
+    return 0
+  fi
   case "$tool" in
     imagemagick) printf 'ImageMagick' ;;
     whiptail) printf 'newt' ;;
@@ -205,8 +217,14 @@ install_packages() {
   local -a pkgs=("$@")
   ((${#pkgs[@]})) || return 0
 
-  have_command dnf || { warn "dnf was not found; cannot auto-install: ${pkgs[*]}."; return 1; }
-  sudo dnf install -y "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
+  if have_command pacman; then
+    sudo pacman -S --needed --noconfirm "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
+  elif have_command dnf; then
+    sudo dnf install -y "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
+  else
+    warn "Neither pacman nor dnf was found; cannot auto-install: ${pkgs[*]}."
+    return 1
+  fi
 
   record_change "Installed: ${pkgs[*]}."
   return 0

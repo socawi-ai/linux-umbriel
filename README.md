@@ -1,11 +1,12 @@
 # Linux Umbriel Setup
 
-A personal desktop setup for Fedora: the [Umbriel](https://docs.noctalia.dev/umbriel/)
-compositor, the [Noctalia](https://noctalia.dev) shell and the
-[Luciole](https://docs.noctalia.dev/luciole/) file manager, set up by one
-installer, `fedora-umbriel-setup.sh`. A second script,
-`steam-sunshine-sync.sh`, adds your Steam games to Sunshine once Steam is
-set up.
+A personal desktop setup for Arch Linux and Fedora: the
+[Umbriel](https://docs.noctalia.dev/umbriel/) compositor, the
+[Noctalia](https://noctalia.dev) shell and the
+[Luciole](https://docs.noctalia.dev/luciole/) file manager. There's one
+installer per distro, `arch-umbriel-setup.sh` and `fedora-umbriel-setup.sh`,
+and both deploy the same configs. A third script, `steam-sunshine-sync.sh`,
+adds your Steam games to Sunshine once Steam is set up.
 
 **This is in testing.** Read the script before running it, and only run it
 on a system you are prepared to repair. It's tuned for one machine (see
@@ -17,17 +18,30 @@ Luciole. See [Upgrading from linux-niri](#upgrading-from-linux-niri).
 
 ## Requirements
 
-- Fedora 45 or newer. The installer stops on older releases
-  (`SKIP_FEDORA_VERSION_CHECK=1` runs it anyway, untested).
+- Arch Linux, or Fedora 45 or newer. The Fedora installer stops on older
+  releases (`SKIP_FEDORA_VERSION_CHECK=1` runs it anyway, untested).
+- On Arch: Limine as the boot loader, set up by your Arch install; the
+  installer doesn't install a boot loader. For snapshots, `/` on Btrfs (see
+  [Arch Linux](#arch-linux)).
 - A normal user account with sudo. Run the scripts as that user, not with
   `sudo`: they ask for sudo when needed, and set up the desktop for the user
   running them.
-- For the rEFInd boot menu: UEFI with Secure Boot off, and `/boot` on its
-  own ext4 partition (see [rEFInd boot menu](#refind-boot-menu)).
+- On Fedora, for the rEFInd boot menu: UEFI with Secure Boot off, and
+  `/boot` on its own ext4 partition (see [rEFInd boot menu](#refind-boot-menu)).
 
 It works the same over SSH or a bare TTY as in a desktop terminal.
 
 ## Install
+
+On Arch Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/socawi-ai/linux-umbriel/main/arch-umbriel-setup.sh -o arch-umbriel-setup.sh
+chmod +x arch-umbriel-setup.sh
+./arch-umbriel-setup.sh
+```
+
+On Fedora:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/socawi-ai/linux-umbriel/main/fedora-umbriel-setup.sh -o fedora-umbriel-setup.sh
@@ -43,18 +57,19 @@ untouched.
 Unattended, with the defaults:
 
 ```bash
-ASSUME_YES=1 ./fedora-umbriel-setup.sh --no-menu
+ASSUME_YES=1 ./arch-umbriel-setup.sh --no-menu     # or ./fedora-umbriel-setup.sh
 ```
 
 Every feature has an environment variable, listed at the top of the script.
 The variables set what's pre-ticked in the menu, and are used as they are
 with `--no-menu` (or `SETUP_MENU=0`), or when there's no terminal.
 
-While it installs, a progress gauge shows the current step, and every
-command's output goes to the log (the gauge shows its path; follow it with
-`tail -f`). The summary prints at the end. `--verbose` (or `PROGRESS_UI=0`)
-shows the full output instead. With `ASSUME_YES=0` the script asks
-questions on the terminal, so the gauge is off.
+While it installs, the setup log scrolls live in the terminal: every
+step and every command's output (pacman or dnf, git, builds). A progress bar pinned
+to the bottom shows the current step, how far along the run is, and the
+time so far. The same output goes to a log file in your home folder. The
+summary prints at the end. `--no-progress` (or `PROGRESS_UI=0`) leaves out
+the bar.
 
 ## What it installs
 
@@ -72,7 +87,8 @@ Always:
   (turn DDC/CI on in the monitor's on-screen menu)
 - This repo's configs and wallpapers
 
-Optional, ticked by default:
+Optional, ticked by default (Fedora; [Arch's list](#arch-linux) differs a
+little):
 
 | Feature | What it is |
 | --- | --- |
@@ -92,7 +108,7 @@ rEFInd, lsfg-vk and Sunshine are set up last. If one of them fails, the
 installer warns and finishes the rest; fix the problem and run it again. The
 summary lists the manual steps each one leaves.
 
-### Where the packages come from
+### Where the packages come from (Fedora)
 
 - Umbriel, its portal, Luciole and Noctalia Greeter: the
   [Terra](https://terra.fyralabs.com) repository, which the installer adds.
@@ -108,7 +124,7 @@ summary lists the manual steps each one leaves.
 Pick "Update configs only" in the menu, or run:
 
 ```bash
-./fedora-umbriel-setup.sh --configs-only
+./arch-umbriel-setup.sh --configs-only     # or ./fedora-umbriel-setup.sh
 ```
 
 It fetches this repo and replaces your local configs with the repo's (the
@@ -194,13 +210,98 @@ The configs are tuned for one machine:
   lists your monitors' names and modes.
 - The keyboard layout is Swedish (`se`): `umbriel/cfg/input.toml`, and
   `XKB_LAYOUT` for the installer (login screen and environment).
-- The GRUB and rEFInd resolutions assume the ultrawide: `GRUB_GFXMODE`,
-  `REFIND_RESOLUTION_WIDTH` and `REFIND_RESOLUTION_HEIGHT`.
+- On Fedora, the GRUB and rEFInd resolutions assume the ultrawide:
+  `GRUB_GFXMODE`, `REFIND_RESOLUTION_WIDTH` and `REFIND_RESOLUTION_HEIGHT`.
 - Sunshine streams DP-2: `SUNSHINE_CAPTURE_OUTPUT`.
+
+## Arch Linux
+
+`arch-umbriel-setup.sh` sets up the same desktop and configs as the Fedora
+installer, with Arch's tools:
+
+- **pacman and paru.** It enables the `multilib` repository (for Steam) and
+  updates the system first (`pacman -Syu`), since Arch only supports
+  installing packages on an up-to-date system. Umbriel, its portal, Luciole,
+  Noctalia, Noctalia Greeter, Steam, gamescope and LACT come from Arch's
+  official repositories. [paru](https://github.com/Morganamilo/paru) is built
+  from the AUR (`paru-bin`) and installs the rest from the AUR.
+- **No Flatpak and no GNOME Software.** The apps that were Flatpaks on Fedora
+  come from the AUR.
+- **Steam's Vulkan driver** is picked from your GPU (`vulkan-radeon`,
+  `vulkan-intel` or `nvidia-utils`, with their 32-bit packages), so pacman
+  doesn't choose one for you. For NVIDIA, install the kernel module package
+  yourself; `VULKAN_DRIVER_PACKAGES` overrides the choice.
+- **What Fedora Workstation has by default** is installed and switched on:
+  Bluetooth (`bluez`), power profiles and battery info for Noctalia
+  (`power-profiles-daemon`, `upower`), video thumbnails in Luciole
+  (`ffmpeg`), and `.local` names through Avahi (`nss-mdns` in
+  `/etc/nsswitch.conf`). The login screen unlocks the GNOME keyring with
+  your password (`pam_gnome_keyring` in `/etc/pam.d/greetd`). Networking is
+  left to your Arch install.
+
+Optional, ticked by default:
+
+| Feature | What it is | From |
+| --- | --- | --- |
+| Steam | With its 32-bit Vulkan driver | multilib |
+| gamescope, LACT | Valve's game compositor; GPU control with `lactd` | official |
+| VS Code | Microsoft's build (`visual-studio-code-bin`) | AUR |
+| Proton Mail, LocalSend, ProtonUp-Qt | `proton-mail-bin`, `localsend-bin`, `protonup-qt` | AUR |
+| Cursors | McMojave cursors (`mcmojave-cursors`) | AUR |
+| Login screen | greetd with Noctalia Greeter, starting Umbriel with the `se` layout | official |
+| Plymouth | Spinner boot splash | official |
+| Watchdog fix | Blacklists hardware-watchdog modules | |
+| Snapshots | Btrfs snapshots in Limine's boot menu (below) | official, AUR |
+| lsfg-vk | Frame generation for Vulkan games (`lsfg-vk`) | AUR |
+| Sunshine | Game streaming host (`sunshine-bin`) | AUR |
+
+**AUR packages** are build scripts published by their maintainers, not by
+Arch. An unattended run installs them without stopping to show those
+scripts. All the ones above are long-established, but if you want to read
+each one first, run with `ASSUME_YES=0 PARU_REVIEW=1`.
+
+### Limine
+
+The installer works with the Limine your Arch install set up, and doesn't
+replace it. Plymouth's `quiet splash` and `nowatchdog` are added to the
+kernel options: to `/etc/kernel/cmdline` when
+[limine-entry-tool](https://gitlab.com/Zesko/limine-entry-tool) manages
+Limine's entries (it is with snapshots on), otherwise to every `cmdline:`
+line in `limine.conf` (backed up first). Then the initramfs is rebuilt. Set
+`LIMINE_CONF_PATH` if `limine.conf` isn't on the ESP at `/boot`, `/efi` or
+`/boot/efi` (archinstall's `EFI/arch-limine/limine.conf` is found).
+
+### Snapshots
+
+With `/` on a Btrfs subvolume (archinstall's `@`), the installer sets up:
+
+- **snapper** for `/`, keeping the newest 20 snapshots. The snapshots live in
+  their own subvolume, `@.snapshots`, mounted at `/.snapshots`, so rolling
+  back `/` doesn't take them with it. If there's a `@.snapshots` subvolume
+  mounted at `/.snapshots` already, it's used; otherwise the installer
+  creates it and adds it to `/etc/fstab`.
+- **snap-pac**: a snapshot before and after every pacman (and paru)
+  transaction.
+- **limine-snapper-sync** and **limine-mkinitcpio-hook** (AUR): every
+  snapshot appears under "Snapshots" in Limine's menu. A snapshot boots
+  read-only, with a writable layer in memory (the `btrfs-overlayfs` hook), so
+  nothing you do there sticks unless you keep it with
+  `limine-snapper-restore`.
+
+limine-entry-tool then writes Limine's kernel entries itself. Entries your
+Arch install wrote into `limine.conf` before may appear twice; once the new
+ones boot, remove the old ones.
+
+limine-entry-tool only writes `limine.conf` at the root of the EFI
+partition. archinstall puts it in `EFI/arch-limine/` instead, so on an
+archinstall system the snapshot step stops with a warning and changes
+nothing.
 
 ## Boot menu, frame generation and streaming
 
 ### rEFInd boot menu
+
+Fedora only; on Arch, the boot menu is your Limine (see [Limine](#limine)).
 
 rEFInd becomes the first firmware boot entry and boots the kernels in
 `/boot` directly, with no GRUB in between. It's themed with
@@ -236,16 +337,17 @@ shim) converts it. The leftover rEFInd boot entries and files are removed.
 
 [lsfg-vk](https://lsfg-vk.dev) brings Lossless Scaling's frame generation to
 Vulkan games. It needs Lossless Scaling bought and installed on Steam,
-switched to its `lsfg-vk` beta branch. Re-running the installer updates and
-rebuilds lsfg-vk. Fedora doesn't search `/usr/local/lib64` for libraries, so
-the installer registers the layer's library directory in
-`/etc/ld.so.conf.d/lsfg-vk.conf`, then runs `vkcube` briefly to check that
-the Vulkan loader loads the layer.
+switched to its `lsfg-vk` beta branch. On Arch it comes from the AUR
+(`lsfg-vk` and `lib32-lsfg-vk`). On Fedora, the installer builds it from
+source, and re-running it updates and rebuilds lsfg-vk. Fedora doesn't
+search `/usr/local/lib64` for libraries, so the installer registers the
+layer's library directory in `/etc/ld.so.conf.d/lsfg-vk.conf`, then runs
+`vkcube` briefly to check that the Vulkan loader loads the layer.
 
 ### Sunshine
 
 [Sunshine](https://github.com/LizardByte/Sunshine) is installed from
-LizardByte's COPR, set to capture DP-2 (`SUNSHINE_CAPTURE_OUTPUT`) with
+LizardByte's COPR (on Arch, from the AUR), set to capture DP-2 (`SUNSHINE_CAPTURE_OUTPUT`) with
 wlr-screencopy (`capture = wlr`, as Umbriel's streaming guide does;
 `SUNSHINE_CAPTURE_METHOD`), and started on login. Open https://localhost:47990 once afterwards to create
 Sunshine's admin login.
@@ -258,7 +360,8 @@ logged in to Steam with games installed. Run it then, and again whenever your
 games change:
 
 ```bash
-bash ~/.cache/fedora-umbriel-setup/linux-umbriel/steam-sunshine-sync.sh --select
+bash ~/.cache/arch-umbriel-setup/linux-umbriel/steam-sunshine-sync.sh --select     # Arch
+bash ~/.cache/fedora-umbriel-setup/linux-umbriel/steam-sunshine-sync.sh --select   # Fedora
 ```
 
 `--select` opens the game picker, `--help` shows the rest.
@@ -305,7 +408,8 @@ shaders (Umbriel has its own animations), and `Mod+Shift+Comma` and
 
 | Path | Contents |
 | --- | --- |
-| `fedora-umbriel-setup.sh` | The installer |
+| `arch-umbriel-setup.sh` | The Arch Linux installer |
+| `fedora-umbriel-setup.sh` | The Fedora installer |
 | `steam-sunshine-sync.sh` | Adds Steam games to Sunshine |
 | `umbriel/` | Umbriel config |
 | `luciole/` | Luciole config |
@@ -319,8 +423,10 @@ shaders (Umbriel has its own animations), and `Mod+Shift+Comma` and
 The installer backs up every file it replaces, and writes a timestamped log
 to your home folder.
 
-- User files: `~/.local/share/fedora-umbriel-setup/backups/`
-- System files: `/var/backups/fedora-umbriel-setup/`
+- User files: `~/.local/share/arch-umbriel-setup/backups/` on Arch,
+  `~/.local/share/fedora-umbriel-setup/backups/` on Fedora
+- System files: `/var/backups/arch-umbriel-setup/` on Arch,
+  `/var/backups/fedora-umbriel-setup/` on Fedora
 - Machines set up before the rename from linux-niri also have older backups
   in `~/.local/share/fedora-niri-setup/backups/` and
   `/var/backups/fedora-niri-setup/`. `~/.cache/fedora-niri-setup/` (old

@@ -167,11 +167,10 @@ SETUP_MODE="${SETUP_MODE:-}"
 # they are (and SETUP_MODE, or full), e.g. for unattended runs.
 SETUP_MENU="${SETUP_MENU:-1}"
 
-# While installing, show a progress gauge (same look as the menu) instead
-# of every command's output, which then goes only to the log. Needs a
-# terminal, and ASSUME_YES=1 (the default): with ASSUME_YES=0 the script
-# asks questions on the terminal, which the gauge would cover.
-# PROGRESS_UI=0 or --verbose shows the full output instead.
+# While installing, pin a progress bar (step, percentage, elapsed time) to
+# the bottom of the terminal, with the live setup log (every command's
+# output, as in the log file) scrolling above it. Needs a terminal.
+# PROGRESS_UI=0 or --no-progress leaves out the bar.
 PROGRESS_UI="${PROGRESS_UI:-1}"
 
 # "tag|variable|label" -- the menu's optional features, in menu order. The
@@ -267,6 +266,9 @@ GTK_CURSOR_THEME="${GTK_CURSOR_THEME:-$MCMOJAVE_CURSOR_THEME}"
 # Used instead when GTK_CURSOR_THEME isn't installed (e.g. the McMojave
 # cursors were left out), here and in the deployed Umbriel config.
 FALLBACK_CURSOR_THEME="${FALLBACK_CURSOR_THEME:-Adwaita}"
+# The cursor theme umbriel/cfg/input.toml names; the deployed copy is
+# changed to GTK_CURSOR_THEME when they differ.
+REPO_CURSOR_THEME="${REPO_CURSOR_THEME:-McMojave-cursors}"
 XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
 WALLPAPER_PARENT_DIR="${WALLPAPER_PARENT_DIR:-}"
 WALLPAPER_SUBDIR="${WALLPAPER_SUBDIR:-wallpapers}"
@@ -283,11 +285,11 @@ DNF_BIN=""
 DNF_SKIP_UNAVAILABLE_SUPPORTED=""
 STEP_COUNT=0
 STEP_TITLE=""
-# The progress gauge's input and process, and the terminal-and-log output
-# to go back to, while it's shown.
-PROGRESS_FD=""
-PROGRESS_PID=""
-PROGRESS_SAVED_OUT=""
+# The pinned progress bar: whether it's shown, and the terminal size it
+# was laid out for.
+PROGRESS_ACTIVE=0
+PROGRESS_ROWS=0
+PROGRESS_COLS=0
 
 # Set by the rEFInd, lsfg-vk and Sunshine steps, for the summary.
 ESP_MOUNT=""
@@ -465,8 +467,8 @@ Options:
                   in place; no sudo, no packages (same as SETUP_MODE=configs)
   --no-menu       Skip the menu; use the defaults and INSTALL_*/...
                   environment variables as they are (same as SETUP_MENU=0)
-  --verbose       Show every command's output instead of a progress gauge
-                  (same as PROGRESS_UI=0)
+  --no-progress   Don't pin a progress bar under the live setup log
+                  (same as PROGRESS_UI=0; --verbose is an old name for it)
   -h, --help      Show this help and exit
 
 See the top of the script for all environment variables.
@@ -479,80 +481,109 @@ start_logging() {
   exec > >(tee -a "$LOG_FILE") 2>&1
 }
 
-# The progress gauge: whiptail reading updates from a FIFO, drawn on the
-# terminal while the script's own output goes only to the log.
+# The progress bar: the bottom two terminal rows are kept out of the
+# scroll region (as apt does), and the bar is drawn there, while the setup
+# log (the script's output, which also goes to the log file) scrolls live
+# above it. Drawn straight to /dev/tty, each update in one write, so it
+# doesn't interleave with the log's output.
 start_progress() {
-  [[ "$PROGRESS_UI" == "1" && "$ASSUME_YES" == "1" ]] || return 0
-  have_terminal && have_command whiptail || return 0
+  [[ "$PROGRESS_UI" == "1" && "${TERM:-dumb}" != "dumb" ]] || return 0
+  have_terminal || return 0
+  progress_read_size || return 0
 
-  local menu_height menu_width menu_list_height fifo
-  menu_size 3
-  fifo="$(mktemp -u)"
-  mkfifo "$fifo" || return 0
-  whiptail --title "Fedora Umbriel Setup" --gauge "Starting..." 12 "$menu_width" 0 \
-    <"$fifo" >/dev/tty 2>/dev/null &
-  PROGRESS_PID=$!
-  exec {PROGRESS_FD}>"$fifo"
-  rm -f "$fifo"
-
-  exec {PROGRESS_SAVED_OUT}>&1
-  exec >>"$LOG_FILE" 2>&1
-  # A git password prompt would be hidden behind the gauge; fail instead.
+  PROGRESS_ACTIVE=1
+  # A git password prompt would only stall an unattended run; fail instead.
   export GIT_TERMINAL_PROMPT=0
-  progress_update "Starting."
-}
-
-# Shows the current section and $1 (the latest step) on the gauge.
-progress_update() {
-  [[ -n "$PROGRESS_FD" ]] || return 0
-  kill -0 "$PROGRESS_PID" 2>/dev/null || {
-    PROGRESS_FD=""
+  # Ctrl+C, die or a normal exit: always give the terminal back.
+  trap 'stop_progress' EXIT
+  trap 'progress_resize' WINCH
+  # Two newlines first, so the cursor isn't left on the rows the bar takes.
+  # Setting the scroll region moves the cursor, hence the save/restore.
+  printf '\n\n\0337\033[1;%dr\0338\033[2A' "$((PROGRESS_ROWS - 2))" >/dev/tty 2>/dev/null || {
+    PROGRESS_ACTIVE=0
     return 0
   }
-
-  local percent=0 text="$1"
-  ((TOTAL_SECTIONS > 0)) && percent=$(((STEP_COUNT > 0 ? STEP_COUNT - 1 : 0) * 100 / TOTAL_SECTIONS))
-  ((${#text} <= 200)) || text="${text:0:197}..."
-  # In a subshell: if whiptail has died, the closed pipe's SIGPIPE ends
-  # only that, not the script.
-  (printf 'XXX\n%d\n[%d/%d] %s\n\n%s\n\nFull output: %s\nXXX\n' \
-    "$percent" "$STEP_COUNT" "$TOTAL_SECTIONS" "$STEP_TITLE" "$text" "$LOG_FILE") 1>&"$PROGRESS_FD" 2>/dev/null || true
+  progress_update ""
 }
 
-# Closes the gauge, and shows the output on the terminal (and in the log)
-# again.
+# Sets PROGRESS_ROWS and PROGRESS_COLS; fails on a terminal too small for
+# the bar to leave room for the log.
+progress_read_size() {
+  local size
+  size="$(stty size </dev/tty 2>/dev/null || true)"
+  [[ "$size" =~ ^([0-9]+)\ ([0-9]+)$ ]] || return 1
+  ((BASH_REMATCH[1] >= 10 && BASH_REMATCH[2] >= 40)) || return 1
+  PROGRESS_ROWS="${BASH_REMATCH[1]}"
+  PROGRESS_COLS="${BASH_REMATCH[2]}"
+}
+
+# The terminal was resized: lay out the scroll region and bar again. (Bash
+# runs this once the current command finishes.)
+progress_resize() {
+  [[ "$PROGRESS_ACTIVE" == "1" ]] || return 0
+  if ! progress_read_size; then
+    stop_progress
+    return 0
+  fi
+  printf '\0337\033[1;%dr\0338' "$((PROGRESS_ROWS - 2))" >/dev/tty 2>/dev/null || true
+  progress_update ""
+}
+
+# Redraws the bar: the current section, its share of the whole run, and
+# the time so far. (The argument, the latest step, is already in the log
+# above it.)
+progress_update() {
+  [[ "$PROGRESS_ACTIVE" == "1" ]] || return 0
+
+  local percent=0 cols="$PROGRESS_COLS" title elapsed bar_width filled
+  ((TOTAL_SECTIONS > 0)) && percent=$(((STEP_COUNT > 0 ? STEP_COUNT - 1 : 0) * 100 / TOTAL_SECTIONS))
+  ((percent <= 100)) || percent=100
+  printf -v elapsed '%dm%02ds' "$((SECONDS / 60))" "$((SECONDS % 60))"
+  printf -v title '[%d/%d] %s' "$STEP_COUNT" "$TOTAL_SECTIONS" "$STEP_TITLE"
+
+  # " title  [bar] 100%  12m34s ": the bar gets what the text leaves, at
+  # least 10 cells; a long title is cut instead.
+  local fixed=$((1 + 2 + 2 + 5 + 2 + ${#elapsed} + 1))
+  bar_width=$((cols - fixed - ${#title}))
+  if ((bar_width < 10)); then
+    bar_width=10
+    local room=$((cols - fixed - bar_width))
+    ((room > 3)) && title="${title:0:room-3}..." || title=""
+  fi
+  ((bar_width <= 60)) || bar_width=60
+  filled=$((bar_width * percent / 100))
+
+  local done_part rest_part rule
+  printf -v done_part '%*s' "$filled" ''
+  printf -v rest_part '%*s' "$((bar_width - filled))" ''
+  printf -v rule '%*s' "$cols" ''
+  done_part="${done_part// /█}"
+  rest_part="${rest_part// /░}"
+  rule="${rule// /─}"
+
+  local frame
+  printf -v frame '\0337\033[%d;1H\033[2K%s%s%s\033[%d;1H\033[2K %s%s%s  %s%s%s%s %3d%%  %s%s\0338' \
+    "$((PROGRESS_ROWS - 1))" "$COLOR_DIM" "$rule" "$COLOR_RESET" \
+    "$PROGRESS_ROWS" "$COLOR_BOLD" "$title" "$COLOR_RESET" \
+    "$COLOR_GREEN" "$done_part" "$COLOR_DIM" "$rest_part" "$percent" "$elapsed" "$COLOR_RESET"
+  printf '%s' "$frame" >/dev/tty 2>/dev/null || PROGRESS_ACTIVE=0
+}
+
+# Removes the bar and gives the whole terminal back to normal output.
 stop_progress() {
-  [[ -n "$PROGRESS_PID" ]] || return 0
-
-  local fd="$PROGRESS_FD" pid="$PROGRESS_PID" i
-  PROGRESS_FD=""
-  PROGRESS_PID=""
-  [[ -z "$fd" ]] || (printf 'XXX\n100\nDone.\nXXX\n') 1>&"$fd" 2>/dev/null || true
-  [[ -z "$fd" ]] || exec {fd}>&-
-  # whiptail exits once its input closes; a process that inherited the
-  # FIFO could keep it open, so it's stopped after a few seconds.
-  for ((i = 0; i < 30; i++)); do
-    kill -0 "$pid" 2>/dev/null || break
-    sleep 0.1
-  done
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" 2>/dev/null || true
-    stty sane </dev/tty 2>/dev/null || true
-  fi
-  wait "$pid" 2>/dev/null || true
-
-  if [[ -n "$PROGRESS_SAVED_OUT" ]]; then
-    exec 1>&"$PROGRESS_SAVED_OUT" 2>&1
-    exec {PROGRESS_SAVED_OUT}>&-
-    PROGRESS_SAVED_OUT=""
-  fi
+  [[ "$PROGRESS_ACTIVE" == "1" ]] || return 0
+  PROGRESS_ACTIVE=0
+  trap - WINCH
+  # Resetting the scroll region moves the cursor; then clear from it down,
+  # which takes the bar's rows with it.
+  printf '\0337\033[r\0338\033[J' >/dev/tty 2>/dev/null || true
 }
 
 parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --configs-only) SETUP_MODE=configs ;;
-      --verbose) PROGRESS_UI=0 ;;
+      --no-progress|--verbose) PROGRESS_UI=0 ;;
       --no-menu) SETUP_MENU=0 ;;
       -h|--help) usage; exit 0 ;;
       *) die "Unknown argument: $1 (see --help)." ;;
@@ -740,8 +771,8 @@ prepare_runtime() {
   log "System backups: $SYSTEM_BACKUP_ROOT"
 
   # Keeps sudo's timestamp fresh for the whole run, so a long step (like the
-  # lsfg-vk build) doesn't end with a password prompt hidden behind the
-  # progress gauge. Stops when this script does.
+  # lsfg-vk build) doesn't stop an unattended run at a password prompt.
+  # Stops when this script does.
   (
     while kill -0 "$$" 2>/dev/null; do
       sudo -n -v 2>/dev/null || exit 0
@@ -1637,21 +1668,21 @@ cursor_theme_installed() {
 }
 
 # Switches to FALLBACK_CURSOR_THEME when GTK_CURSOR_THEME isn't installed,
-# so the desktop doesn't name a theme that doesn't exist: in the deployed
-# Umbriel config here, and in the environment and GTK settings written
-# after this.
+# so the desktop doesn't name a theme that doesn't exist, then makes the
+# deployed Umbriel config name the theme in use: here, and in the
+# environment and GTK settings written after this.
 use_installed_cursor_theme() {
-  cursor_theme_installed "$GTK_CURSOR_THEME" && return 0
-
-  local absent_theme="$GTK_CURSOR_THEME"
-  GTK_CURSOR_THEME="$FALLBACK_CURSOR_THEME"
-  warn "Cursor theme $absent_theme is not installed; using $GTK_CURSOR_THEME instead. Re-run with the McMojave cursors selected to get it back."
+  if ! cursor_theme_installed "$GTK_CURSOR_THEME"; then
+    warn "Cursor theme $GTK_CURSOR_THEME is not installed; using $FALLBACK_CURSOR_THEME instead. Re-run with the McMojave cursors selected to get it back."
+    GTK_CURSOR_THEME="$FALLBACK_CURSOR_THEME"
+  fi
+  [[ "$GTK_CURSOR_THEME" != "$REPO_CURSOR_THEME" ]] || return 0
 
   local file
   while IFS= read -r file; do
-    sed -i "s|^theme = \"$absent_theme\"\$|theme = \"$GTK_CURSOR_THEME\"|" "$file"
+    sed -i "s|^theme = \"$REPO_CURSOR_THEME\"\$|theme = \"$GTK_CURSOR_THEME\"|" "$file"
     record_change "Set the cursor theme in $file to $GTK_CURSOR_THEME."
-  done < <(grep -rlFx "theme = \"$absent_theme\"" "$HOME/.config/umbriel" 2>/dev/null || true)
+  done < <(grep -rlFx "theme = \"$REPO_CURSOR_THEME\"" "$HOME/.config/umbriel" 2>/dev/null || true)
 }
 
 # Checks the deployed configs with the apps' own validators, when they're
@@ -2378,19 +2409,19 @@ EOF
 # They're taken from GRUB's default entry, so options set with grubby
 # (Plymouth, nowatchdog, ...) apply to both.
 write_refind_linux_conf() {
-  local info root args="" options
+  local info root kernel_args="" options
   if have_command grubby && info="$(run_sudo grubby --info=DEFAULT 2>/dev/null)"; then
     root="$(sed -n 's/^root="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$info" | head -1)"
-    args="$(sed -n 's/^args="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$info" | head -1)"
-    [[ -z "$root" ]] || args="root=$root $args"
+    kernel_args="$(sed -n 's/^args="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$info" | head -1)"
+    [[ -z "$root" ]] || kernel_args="root=$root $kernel_args"
   fi
-  if [[ "$args" != *root=* ]]; then
+  if [[ "$kernel_args" != *root=* ]]; then
     log "Could not read GRUB's default kernel options; using the running kernel's."
-    args="$(tr ' ' '\n' </proc/cmdline | grep -vE '^(BOOT_IMAGE|initrd)=' | tr '\n' ' ')"
+    kernel_args="$(tr ' ' '\n' </proc/cmdline | grep -vE '^(BOOT_IMAGE|initrd)=' | tr '\n' ' ')"
   fi
   # Drop BLS variables like $tuned_params, which only GRUB expands, and
   # extra spaces.
-  options="$(tr ' ' '\n' <<<"$args" | grep -v '^\$' | grep . | tr '\n' ' ')"
+  options="$(tr ' ' '\n' <<<"$kernel_args" | grep -v '^\$' | grep . | tr '\n' ' ')"
   options="${options% }"
   [[ "$options" == *root=* ]] || {
     warn "Could not work out the kernel options (no root=); /boot/refind_linux.conf was not written."
