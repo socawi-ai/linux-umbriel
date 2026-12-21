@@ -4,13 +4,13 @@
 
 [layout]
 mode = "scrolling"
-# 16px gaps, comfortable on a 3440x1440 ultrawide.
+# 16px gaps (logical, so 24 physical pixels at scale 1.5).
 gap = 16
 # Mod+R cycles the focused column through these widths.
 extent_presets = [0.25, 0.33333, 0.5, 0.66667, 0.75]
 
 [layout.scrolling]
-# A third of the screen, so 3 windows fit side by side on the ultrawide.
+# A third of the screen, so 3 windows fit side by side.
 default_extent_fraction = 0.33333
 # Don't constantly re-center, but center when columns overflow, and center
 # a lone column instead of pinning it to the left.

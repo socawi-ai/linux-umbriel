@@ -130,8 +130,8 @@ REFIND_TIMEOUT_SECONDS="${REFIND_TIMEOUT_SECONDS:-10}"
 # Without an explicit resolution rEFInd often picks a mode that doesn't match
 # the display, and the theme renders distorted. Matches GRUB_GFXMODE's first
 # mode below; set either to "" for rEFInd's own auto-detect.
-REFIND_RESOLUTION_WIDTH="${REFIND_RESOLUTION_WIDTH:-3440}"
-REFIND_RESOLUTION_HEIGHT="${REFIND_RESOLUTION_HEIGHT:-1440}"
+REFIND_RESOLUTION_WIDTH="${REFIND_RESOLUTION_WIDTH:-3840}"
+REFIND_RESOLUTION_HEIGHT="${REFIND_RESOLUTION_HEIGHT:-2160}"
 # Installed so new kernels get the icon too; it also removes icons of
 # kernels that are gone.
 REFIND_ICON_HOOK="${REFIND_ICON_HOOK:-/etc/kernel/install.d/95-refind-icons.install}"
@@ -155,7 +155,7 @@ INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 SUNSHINE_COPR="${SUNSHINE_COPR:-lizardbyte/stable}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
 # The connector Sunshine streams (find names with: umbriel outputs).
-SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-2}"
+SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-3}"
 # How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
 # guide uses. Empty leaves Sunshine's own choice.
 SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"
@@ -235,7 +235,7 @@ LACT_PACKAGE="${LACT_PACKAGE:-lact}"
 MCMOJAVE_CURSORS_REPO="${MCMOJAVE_CURSORS_REPO:-https://github.com/vinceliuice/McMojave-cursors}"
 MCMOJAVE_CURSORS_DIR="${MCMOJAVE_CURSORS_DIR:-$HOME/.cache/fedora-umbriel-setup/McMojave-cursors}"
 MCMOJAVE_CURSOR_THEME="${MCMOJAVE_CURSOR_THEME:-McMojave-cursors}"
-GRUB_GFXMODE="${GRUB_GFXMODE:-3440x1440,2560x1440,1920x1080,auto}"
+GRUB_GFXMODE="${GRUB_GFXMODE:-3840x2160,2560x1440,1920x1080,auto}"
 GRUB_TIMEOUT_SECONDS="${GRUB_TIMEOUT_SECONDS:-10}"
 GRUB_CONFIG_FILE="${GRUB_CONFIG_FILE:-/etc/default/grub}"
 GRUB_MKCONFIG_OUTPUT="${GRUB_MKCONFIG_OUTPUT:-/boot/grub2/grub.cfg}"

@@ -144,13 +144,15 @@ Optional, ticked by default:
 
 ## Adapting it to your machine
 
-- **Monitors:** DP-1 is a 3440x1440 monitor at 144 Hz. DP-2, to its right, is
-  a 1920x1080 output used for streaming. Change `umbriel/cfg/display.toml`
-  and `umbriel/cfg/workspaces.toml`; `umbriel outputs` lists your monitors.
+- **Monitors:** DP-1 is a 4K OLED at 165 Hz, scale 1.5, with VRR in
+  fullscreen and 10-bit color. DP-2, to its right, is a 3440x1440 ultrawide at
+  144 Hz, and DP-3, right of that, a 1920x1080 output used for streaming.
+  Change `umbriel/cfg/display.toml` and `umbriel/cfg/workspaces.toml`;
+  `umbriel outputs` lists your monitors.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
-- **Sunshine** streams DP-2 (`SUNSHINE_CAPTURE_OUTPUT`). On Fedora, the GRUB
-  and rEFInd resolutions assume the ultrawide.
+- **Sunshine** streams DP-3 (`SUNSHINE_CAPTURE_OUTPUT`). On Fedora, the GRUB
+  and rEFInd resolutions assume the 4K monitor.
 
 ## Sunshine and Steam games
 
@@ -163,7 +165,7 @@ Sunshine:
 ```
 
 Run it again whenever your games change. When a game's stream starts, Umbriel
-switches to the Stream workspace on DP-2. When the stream ends, it switches
+switches to the Stream workspace on DP-3. When the stream ends, it switches
 back and Steam quits. `--help` lists the options.
 
 ## Upgrading from linux-niri

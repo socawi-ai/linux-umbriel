@@ -35,11 +35,11 @@ widget_order = [
     [desktop_widgets.widget.desktop-widget-0000000000000001]
     box_height = 272.0
     box_width = 224.0
-    cx = 3176.0
+    cx = 2296.0
     cy = 200.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "clock"
 
@@ -55,7 +55,7 @@ widget_order = [
     cy = 242.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "fancy_audio_visualizer"
 
@@ -80,11 +80,11 @@ widget_order = [
     [desktop_widgets.widget.desktop-widget-0000000000000003]
     box_height = 0.0
     box_width = 0.0
-    cx = 3180.0
+    cx = 2300.0
     cy = 368.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "sysmon"
 
@@ -97,11 +97,11 @@ widget_order = [
     [desktop_widgets.widget.desktop-widget-0000000000000004]
     box_height = 112.0
     box_width = 176.0
-    cx = 3178.0
+    cx = 2298.0
     cy = 498.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "sysmon"
 
@@ -142,7 +142,7 @@ behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
 [lockscreen_widgets]
 enabled = false
 schema_version = 2
-widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-login-box@DP-2" ]
+widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-login-box@DP-2", "lockscreen-login-box@DP-3" ]
 
     [lockscreen_widgets.grid]
     cell_size = 16
@@ -152,11 +152,11 @@ widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-login-box@DP-2" ]
     [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
     box_height = 196.0
     box_width = 810.0
-    cx = 1720.0
+    cx = 1280.0
     cy = 1241.5
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "login_box"
 
@@ -180,15 +180,43 @@ widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-login-box@DP-2" ]
     [lockscreen_widgets.widget."lockscreen-login-box@DP-2"]
     box_height = 196.0
     box_width = 810.0
+    cx = 1720.0
+    cy = 1241.5
+    output = "DP-2"
+    placement_height = 1440.0
+    placement_width = 3440.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-2".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
+    box_height = 196.0
+    box_width = 810.0
     cx = 960.0
     cy = 898.0
-    output = "DP-2"
+    output = "DP-3"
     placement_height = 1080.0
     placement_width = 1920.0
     rotation = 0.0
     type = "login_box"
 
-        [lockscreen_widgets.widget."lockscreen-login-box@DP-2".settings]
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
         background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0

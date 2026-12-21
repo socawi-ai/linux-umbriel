@@ -123,7 +123,7 @@ INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 SUNSHINE_PACKAGE="${SUNSHINE_PACKAGE:-sunshine-bin}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
 # The connector Sunshine streams (find names with: umbriel outputs).
-SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-2}"
+SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-3}"
 # How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
 # guide uses. Empty leaves Sunshine's own choice.
 SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"

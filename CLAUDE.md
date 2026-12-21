@@ -6,7 +6,7 @@ Personal Umbriel + Luciole + Noctalia desktop setup for Arch Linux and Fedora 45
 
 The project was linux-niri (installer `fedora-niri-setup.sh`) while the desktop was Niri + Nautilus; it was renamed with the move to Umbriel + Luciole. `niri/` is kept for reference only: nothing deploys it. Paths on the machine moved from `fedora-niri-setup` to `fedora-umbriel-setup` too; `configure_user_environment` removes the old `environment.d` file, and `configure_noctalia_settings` strips a wallpaper block under either marker name. Keep both of those, and keep the rEFInd marker text (`fedora-refind-setup`), so older installs converge.
 
-It's tuned for one machine: DP-1 is the main 3440x1440 monitor, DP-2 a 1920x1080 output used for Sunshine streaming, the keyboard layout is `se`, and (Fedora) GRUB/rEFInd resolutions assume the ultrawide.
+It's tuned for one machine: DP-1 is the main monitor, a 3840x2160 OLED at 165 Hz and scale 1.5 (2560x1440 logical, so DP-2 sits at x=2560 and Noctalia's widget positions use 2560 wide), DP-2 the old 3440x1440 ultrawide at 144 Hz to its right, DP-3 a 1920x1080 output used for Sunshine streaming at x=6000, the keyboard layout is `se`, and (Fedora) GRUB/rEFInd resolutions assume the 4K monitor.
 
 **Two installers, shared helpers.** `arch-umbriel-setup.sh` was made from `fedora-umbriel-setup.sh`: the distro-neutral functions (logging, progress bar, menu, backups, config deployment, Noctalia/GTK/environment settings, greeter config, Sunshine capture settings, summary) are copies, with `fedora-umbriel-setup` paths renamed `arch-umbriel-setup`. Each script stays one self-contained file, so it also works downloaded on its own (it then clones the repo for the configs); the README installs with `git clone`. A fix to a shared helper goes into both scripts.
 
@@ -118,11 +118,11 @@ Same structure, menu, modes, error model, output and re-run rules as the Fedora 
 - `umbriel/config.toml` only includes `umbriel/cfg/*.toml`, split like the old `niri/cfg/`. Included files merge: tables by key, rule lists collect, later scalars win.
 - Defining `[keybinds]` replaces Umbriel's built-in binds, and a user config replaces the packaged `/usr/share/umbriel/config.toml` entirely, so useful defaults from it (Noctalia's window and layer rules, the hot corner) are copied into `cfg/`.
 - In `rules.toml`, rules combine in order and later values win, so the general appearance rule (opacity, blur, rounded corners) is first and app-specific rules override it. Patterns are regexes; they're TOML literal strings ('...') so `\d` needs no escaping.
-- Named workspaces (`workspaces.toml`): Web and Dev on DP-1, Stream on DP-2. `Mod+1..9` switch by position (`workspace-switch --index N`), like niri's `focus-workspace N`.
+- Named workspaces (`workspaces.toml`): Web and Dev on DP-1, Stream on DP-3. `Mod+1..9` switch by position (`workspace-switch --index N`), like niri's `focus-workspace N`.
 - Names shared across files must stay in sync:
   - Steam Big Picture opens on Stream (`rules.toml`).
   - `steam-sunshine-sync.sh` switches to `STREAM_WORKSPACE=Stream` when a stream starts and to `NATIVE_WORKSPACE=Web` when it ends (the old `NIRI_*` names still work).
-  - The installer sets Sunshine's capture output to `SUNSHINE_CAPTURE_OUTPUT=DP-2`.
+  - The installer sets Sunshine's capture output to `SUNSHINE_CAPTURE_OUTPUT=DP-3`.
 
 ## steam-sunshine-sync.sh
 
