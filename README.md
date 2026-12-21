@@ -20,7 +20,8 @@ Luciole. See [Upgrading from linux-niri](#upgrading-from-linux-niri).
 - Fedora 45 or newer. The installer stops on older releases
   (`SKIP_FEDORA_VERSION_CHECK=1` runs it anyway, untested).
 - A normal user account with sudo. Run the scripts as that user, not with
-  `sudo`: they ask for sudo when needed.
+  `sudo`: they ask for sudo when needed, and set up the desktop for the user
+  running them.
 - For the rEFInd boot menu: UEFI with Secure Boot off, and `/boot` on its
   own ext4 partition (see [rEFInd boot menu](#refind-boot-menu)).
 
@@ -42,7 +43,7 @@ untouched.
 Unattended, with the defaults:
 
 ```bash
-env TARGET_USER=your-user ASSUME_YES=1 ./fedora-umbriel-setup.sh --no-menu
+ASSUME_YES=1 ./fedora-umbriel-setup.sh --no-menu
 ```
 
 Every feature has an environment variable, listed at the top of the script.
@@ -79,8 +80,8 @@ Optional, ticked by default:
 | LACT | GPU control for AMD/Nvidia/Intel, with the `lactd` service |
 | VS Code | From Microsoft's repository |
 | Flatpak apps | Flathub, with Proton Mail, LocalSend and ProtonUp-Qt |
-| Cursors | McMojave cursors |
-| Login screen | greetd with Noctalia Greeter, starting Umbriel |
+| Cursors | McMojave cursors (left out, the desktop uses Adwaita's) |
+| Login screen | greetd with Noctalia Greeter, starting Umbriel with the `se` keyboard layout |
 | Plymouth | Spinner boot splash and a GRUB menu at the ultrawide's resolution |
 | Watchdog fix | Blacklists hardware-watchdog modules, silencing a common "watchdog did not stop" shutdown warning |
 | rEFInd | A themed boot menu that boots the kernels directly ([details](#refind-boot-menu)) |
@@ -282,6 +283,11 @@ On a machine set up by linux-niri, it:
 - swaps the COPR's `noctalia-git` for Fedora's `noctalia` (they conflict)
 - replaces the old `environment.d` file and Noctalia wallpaper settings with
   the new ones
+- runs the login screen as Fedora's `greetd` user, and moves its settings to
+  `/var/lib/noctalia-greeter/greeter.toml`. The old `greeter.conf` was never
+  read by Noctalia Greeter (so the keyboard layout and default session didn't
+  apply); it's removed. The `greeter` user it ran as is left; remove it with
+  `sudo userdel greeter`
 
 Then run `steam-sunshine-sync.sh` once more (see
 [Add Steam games to Sunshine](#add-steam-games-to-sunshine)), so games synced

@@ -2,18 +2,12 @@
 set -Eeuo pipefail
 
 CONFIG_REPO_URL="${CONFIG_REPO_URL:-https://github.com/socawi-ai/linux-umbriel}"
-CONFIG_REPO_DIR_WAS_SET=0
+# A local checkout to deploy instead of cloning CONFIG_REPO_URL.
 CONFIG_SOURCE_DIR_WAS_SET=0
-USER_BACKUP_ROOT_WAS_SET=0
-MCMOJAVE_CURSORS_DIR_WAS_SET=0
-[[ -n "${CONFIG_REPO_DIR+x}" ]] && CONFIG_REPO_DIR_WAS_SET=1
-[[ -n "${CONFIG_SOURCE_DIR+x}" ]] && CONFIG_SOURCE_DIR_WAS_SET=1
-[[ -n "${USER_BACKUP_ROOT+x}" ]] && USER_BACKUP_ROOT_WAS_SET=1
-[[ -n "${MCMOJAVE_CURSORS_DIR+x}" ]] && MCMOJAVE_CURSORS_DIR_WAS_SET=1
+[[ -n "${CONFIG_SOURCE_DIR:-}" ]] && CONFIG_SOURCE_DIR_WAS_SET=1
 CONFIG_REPO_BRANCH="${CONFIG_REPO_BRANCH:-main}"
 CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/fedora-umbriel-setup/linux-umbriel}"
-CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-}"
-TARGET_USER="${TARGET_USER:-${SUDO_USER:-$USER}}"
+CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-$CONFIG_REPO_DIR}"
 ASSUME_YES="${ASSUME_YES:-1}"
 EXTRA_FEDORA_PACKAGES="${EXTRA_FEDORA_PACKAGES:-}"
 DNF_SKIP_UNAVAILABLE="${DNF_SKIP_UNAVAILABLE:-1}"
@@ -105,8 +99,7 @@ REFIND_RPM_URL="${REFIND_RPM_URL:-https://sourceforge.net/projects/refind/files/
 # Confirmed to ship icons/os_fedora.png.
 REFIND_THEME_REPO="${REFIND_THEME_REPO:-https://github.com/NilsPvR/rEFInd-nils}"
 REFIND_THEME_NAME="${REFIND_THEME_NAME:-rEFInd-nils}"
-# Defaults under the target user's home, set in resolve_target_user.
-REFIND_THEME_DIR="${REFIND_THEME_DIR:-}"
+REFIND_THEME_DIR="${REFIND_THEME_DIR:-$HOME/.cache/fedora-umbriel-setup/refind-theme}"
 # Explicit overrides if refind.conf or the ESP can't be found automatically.
 REFIND_CONF_PATH="${REFIND_CONF_PATH:-}"
 ESP_MOUNT_OVERRIDE="${ESP_MOUNT_OVERRIDE:-}"
@@ -139,8 +132,7 @@ REFIND_ICON_HOOK="${REFIND_ICON_HOOK:-/etc/kernel/install.d/95-refind-icons.inst
 LSFG_VK_REPO_URL="${LSFG_VK_REPO_URL:-https://git.lsfg-vk.dev/lsfg-vk.git}"
 # Empty = the latest default branch.
 LSFG_VK_REPO_TAG="${LSFG_VK_REPO_TAG:-}"
-# Defaults under the target user's home, set in resolve_target_user.
-LSFG_VK_BUILD_DIR="${LSFG_VK_BUILD_DIR:-}"
+LSFG_VK_BUILD_DIR="${LSFG_VK_BUILD_DIR:-$HOME/.cache/fedora-umbriel-setup/lsfg-vk}"
 LSFG_VK_INSTALL_PREFIX="${LSFG_VK_INSTALL_PREFIX:-/usr/local}"
 LSFG_VK_BUILD_TYPE="${LSFG_VK_BUILD_TYPE:-Release}"
 LSFG_VK_ENABLE_LTO="${LSFG_VK_ENABLE_LTO:-1}"
@@ -157,8 +149,7 @@ SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-2}"
 # How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
 # guide uses. Empty leaves Sunshine's own choice.
 SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"
-# Defaults under the target user's home, set in resolve_target_user.
-SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-}"
+SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-$HOME/.config/sunshine}"
 
 # What the script does:
 #   full    -- the whole setup: packages, apps, boot, configs, greeter, ...
@@ -263,7 +254,9 @@ NOCTALIA_CONFIG_FILE="${NOCTALIA_CONFIG_FILE:-settings.toml}"
 NOCTALIA_CONFIG_RELATIVE_DIR="${NOCTALIA_CONFIG_RELATIVE_DIR:-.local/state/noctalia}"
 NOCTALIA_WALLPAPER_FILE="${NOCTALIA_WALLPAPER_FILE:-vpoem3.jpg}"
 NOCTALIA_WALLPAPER_MONITORS="${NOCTALIA_WALLPAPER_MONITORS:-}"
-GREETD_USER="${GREETD_USER:-greeter}"
+# The user greetd runs the greeter as. Fedora's greetd package creates
+# "greetd", and Noctalia Greeter's packaging expects it.
+GREETD_USER="${GREETD_USER:-greetd}"
 NOCTALIA_GREETER_SESSION_BIN="${NOCTALIA_GREETER_SESSION_BIN:-}"
 
 XKB_LAYOUT="${XKB_LAYOUT:-se}"
@@ -271,6 +264,9 @@ GTK_COLOR_SCHEME="${GTK_COLOR_SCHEME:-prefer-dark}"
 GTK_THEME_NAME="${GTK_THEME_NAME:-Adwaita-dark}"
 GTK_APPLICATION_PREFER_DARK="${GTK_APPLICATION_PREFER_DARK:-1}"
 GTK_CURSOR_THEME="${GTK_CURSOR_THEME:-$MCMOJAVE_CURSOR_THEME}"
+# Used instead when GTK_CURSOR_THEME isn't installed (e.g. the McMojave
+# cursors were left out), here and in the deployed Umbriel config.
+FALLBACK_CURSOR_THEME="${FALLBACK_CURSOR_THEME:-Adwaita}"
 XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
 WALLPAPER_PARENT_DIR="${WALLPAPER_PARENT_DIR:-}"
 WALLPAPER_SUBDIR="${WALLPAPER_SUBDIR:-wallpapers}"
@@ -283,7 +279,6 @@ LOG_FILE="${LOG_FILE:-$HOME/fedora-umbriel-setup-$TIMESTAMP.log}"
 USER_BACKUP_ROOT="${USER_BACKUP_ROOT:-$HOME/.local/share/fedora-umbriel-setup/backups/$TIMESTAMP}"
 SYSTEM_BACKUP_ROOT="${SYSTEM_BACKUP_ROOT:-/var/backups/fedora-umbriel-setup/$TIMESTAMP}"
 
-TARGET_HOME="$HOME"
 DNF_BIN=""
 DNF_SKIP_UNAVAILABLE_SUPPORTED=""
 STEP_COUNT=0
@@ -382,14 +377,6 @@ run_sudo() {
   sudo "$@"
 }
 
-run_as_user() {
-  if [[ "$(id -un)" == "$TARGET_USER" ]]; then
-    "$@"
-  else
-    sudo -u "$TARGET_USER" -H "$@"
-  fi
-}
-
 ask_yes_no() {
   local prompt="$1"
   local default="${2:-n}"
@@ -459,39 +446,8 @@ require_fedora() {
   fi
 }
 
-resolve_target_user() {
-  if [[ "$ASSUME_YES" != "1" ]]; then
-    TARGET_USER="$(ask_value "Target username for user configs" "$TARGET_USER")"
-  fi
-
-  [[ "$TARGET_USER" != "root" ]] || die "Refusing to install user desktop config for root."
-  getent passwd "$TARGET_USER" >/dev/null || die "User '$TARGET_USER' does not exist."
-
-  TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-  [[ -n "$TARGET_HOME" ]] || die "Could not determine home directory for $TARGET_USER."
-
-  if [[ "$CONFIG_REPO_DIR_WAS_SET" == "0" ]]; then
-    CONFIG_REPO_DIR="$TARGET_HOME/.cache/fedora-umbriel-setup/linux-umbriel"
-  fi
-
-  if [[ "$USER_BACKUP_ROOT_WAS_SET" == "0" ]]; then
-    USER_BACKUP_ROOT="$TARGET_HOME/.local/share/fedora-umbriel-setup/backups/$TIMESTAMP"
-  fi
-
-  if [[ "$CONFIG_SOURCE_DIR_WAS_SET" == "0" ]]; then
-    CONFIG_SOURCE_DIR="$CONFIG_REPO_DIR"
-  fi
-
-  if [[ "$MCMOJAVE_CURSORS_DIR_WAS_SET" == "0" ]]; then
-    MCMOJAVE_CURSORS_DIR="$TARGET_HOME/.cache/fedora-umbriel-setup/McMojave-cursors"
-  fi
-
-  REFIND_THEME_DIR="${REFIND_THEME_DIR:-$TARGET_HOME/.cache/fedora-umbriel-setup/refind-theme}"
-  LSFG_VK_BUILD_DIR="${LSFG_VK_BUILD_DIR:-$TARGET_HOME/.cache/fedora-umbriel-setup/lsfg-vk}"
-  SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-$TARGET_HOME/.config/sunshine}"
-
-  log "Target user: $TARGET_USER"
-  log "Target home: $TARGET_HOME"
+log_setup_paths() {
+  log "User: $(id -un) ($HOME)"
   log "Config repo: $CONFIG_REPO_URL"
   log "Config source: $CONFIG_SOURCE_DIR"
 }
@@ -636,15 +592,25 @@ setup_menu() {
   elif ! have_terminal; then
     log "No terminal for the setup menu; using the defaults and environment variables."
   else
-    if ! have_command whiptail; then
-      log "Installing whiptail (newt) for the setup menu."
-      run_sudo "$DNF_BIN" install -y newt || true
+    # Updating configs needs no sudo, so whiptail is only installed once
+    # the full install is chosen; until then the mode is asked without it.
+    if [[ -z "$SETUP_MODE" ]]; then
+      if have_command whiptail; then
+        choose_mode
+      else
+        choose_mode_plain
+      fi
     fi
-    if have_command whiptail; then
-      [[ -n "$SETUP_MODE" ]] || choose_mode
-      [[ "$SETUP_MODE" == "configs" ]] || choose_features
-    else
-      warn "whiptail is not available; skipping the setup menu and using the defaults and environment variables."
+    if [[ "$SETUP_MODE" != "configs" ]]; then
+      if ! have_command whiptail; then
+        log "Installing whiptail (newt) for the setup menu."
+        run_sudo "$DNF_BIN" install -y newt || true
+      fi
+      if have_command whiptail; then
+        choose_features
+      else
+        warn "whiptail is not available; skipping the feature menu and using the defaults and environment variables."
+      fi
     fi
   fi
 
@@ -683,6 +649,24 @@ choose_mode() {
     log "Setup cancelled from the menu; nothing was changed."
     exit 0
   fi
+}
+
+# choose_mode without whiptail: a numbered prompt on the terminal.
+choose_mode_plain() {
+  local answer
+  while true; do
+    printf '\nWhat do you want to do?\n  1) Full install (packages, apps, boot, configs, ...)\n  2) Update configs only (Umbriel, Luciole, Alacritty, Noctalia, wallpapers)\n  q) Quit\nChoice [1]: ' >/dev/tty
+    IFS= read -r answer </dev/tty || answer=q
+    case "${answer:-1}" in
+      1) SETUP_MODE=full; return 0 ;;
+      2) SETUP_MODE=configs; return 0 ;;
+      q|Q)
+        log "Setup cancelled from the menu; nothing was changed."
+        exit 0
+        ;;
+      *) printf 'Please answer 1, 2 or q.\n' >/dev/tty ;;
+    esac
+  done
 }
 
 # The feature checklist, then a confirmation. Sets each feature's variable
@@ -745,7 +729,7 @@ Skip: ${skipped:-nothing}." "$height" "$width" >/dev/null; then
 }
 
 prepare_runtime() {
-  run_as_user mkdir -p "$USER_BACKUP_ROOT"
+  mkdir -p "$USER_BACKUP_ROOT"
   log "Log file: $LOG_FILE"
   log "User backups: $USER_BACKUP_ROOT"
 
@@ -784,8 +768,8 @@ backup_user_path() {
   fi
 
   local dest="$USER_BACKUP_ROOT$path"
-  run_as_user mkdir -p "$(dirname "$dest")"
-  run_as_user cp -a "$path" "$dest"
+  mkdir -p "$(dirname "$dest")"
+  cp -a "$path" "$dest"
   USER_BACKUPS+=("$path")
   log "Backed up user path $path -> $dest"
 }
@@ -811,14 +795,14 @@ replace_user_path_with_dir() {
   [[ -d "$src" ]] || die "Expected directory $src."
 
   case "$dest" in
-    "$TARGET_HOME"/*) ;;
-    *) die "Refusing to replace path outside target home: $dest" ;;
+    "$HOME"/*) ;;
+    *) die "Refusing to replace a path outside your home folder: $dest" ;;
   esac
 
   backup_user_path "$dest"
-  run_as_user rm -rf -- "$dest"
-  run_as_user mkdir -p "$(dirname "$dest")"
-  run_as_user cp -a "$src" "$dest"
+  rm -rf -- "$dest"
+  mkdir -p "$(dirname "$dest")"
+  cp -a "$src" "$dest"
   record_change "Installed $(basename "$dest") config to $dest."
 }
 
@@ -830,14 +814,14 @@ extract_archive_into_user_dir() {
   [[ -f "$archive" ]] || die "Expected archive file $archive."
 
   case "$dest" in
-    "$TARGET_HOME"/*) ;;
-    *) die "Refusing to extract into path outside target home: $dest" ;;
+    "$HOME"/*) ;;
+    *) die "Refusing to extract into a path outside your home folder: $dest" ;;
   esac
 
   backup_user_path "$dest"
-  run_as_user rm -rf -- "$dest"
-  run_as_user mkdir -p "$dest"
-  run_as_user tar -xf "$archive" -C "$dest"
+  rm -rf -- "$dest"
+  mkdir -p "$dest"
+  tar -xf "$archive" -C "$dest"
   record_change "Extracted $(basename "$archive") into $dest."
 }
 
@@ -846,11 +830,11 @@ safe_rm_rf() {
   [[ -n "$path" && "$path" != "/" ]] || die "Refusing to remove unsafe path: $path"
 
   case "$path" in
-    "$TARGET_HOME"/*)
-      run_as_user rm -rf -- "$path"
+    "$HOME"/*)
+      rm -rf -- "$path"
       ;;
     /tmp/*|/var/tmp/*|/private/tmp/*|/private/var/tmp/*)
-      run_as_user rm -rf -- "$path"
+      rm -rf -- "$path"
       ;;
     *)
       die "Refusing to remove $path because it is outside the expected user or temporary directories."
@@ -866,7 +850,7 @@ write_user_file() {
   cat >"$tmp"
   backup_user_path "$path"
   chmod 0644 "$tmp"
-  run_as_user install -D -m "$mode" "$tmp" "$path"
+  install -D -m "$mode" "$tmp" "$path"
   rm -f "$tmp"
 }
 
@@ -1122,7 +1106,7 @@ install_flatpak() {
 
   # System-wide (not --user), matching dnf's system-wide package scope used
   # everywhere else in this script — makes Flathub apps available to any
-  # user on the machine, not just TARGET_USER.
+  # user on the machine.
   if run_sudo flatpak remote-add --if-not-exists flathub "$FLATHUB_REMOTE_URL"; then
     record_change "Added the Flathub remote ($FLATHUB_REMOTE_URL)."
   else
@@ -1226,14 +1210,14 @@ install_gamescope() {
 set_systemd_user_service() {
   local service="$1"
   local user_id
-  user_id="$(id -u "$TARGET_USER")"
+  user_id="$(id -u)"
   if [[ -d "/run/user/$user_id" ]]; then
-    if run_as_user env XDG_RUNTIME_DIR="/run/user/$user_id" systemctl --user enable --now "$service"; then
+    if env XDG_RUNTIME_DIR="/run/user/$user_id" systemctl --user enable --now "$service"; then
       return 0
     fi
     warn "Could not enable and start user service $service now."
   else
-    if run_as_user systemctl --user enable "$service"; then
+    if systemctl --user enable "$service"; then
       warn "Enabled $service for user autostart, but could not start it now because /run/user/$user_id does not exist."
       return 0
     fi
@@ -1371,28 +1355,28 @@ clone_or_update_git_repo() {
   local repo_dir="$2"
   local branch="${3:-}"
 
-  run_as_user mkdir -p "$(dirname "$repo_dir")"
+  mkdir -p "$(dirname "$repo_dir")"
 
   if [[ -d "$repo_dir/.git" ]]; then
     local current_url
-    current_url="$(run_as_user git -C "$repo_dir" config --get remote.origin.url || true)"
+    current_url="$(git -C "$repo_dir" config --get remote.origin.url || true)"
     if [[ "$current_url" != "$repo_url" ]]; then
       warn "$repo_dir has origin $current_url, not $repo_url. Backing it up and cloning fresh."
       backup_user_path "$repo_dir"
       safe_rm_rf "$repo_dir"
       if [[ -n "$branch" ]]; then
-        run_as_user git clone --branch "$branch" "$repo_url" "$repo_dir"
+        git clone --branch "$branch" "$repo_url" "$repo_dir"
       else
-        run_as_user git clone "$repo_url" "$repo_dir"
+        git clone "$repo_url" "$repo_dir"
       fi
     else
       log "Updating repository at $repo_dir."
-      run_as_user git -C "$repo_dir" fetch --prune
+      git -C "$repo_dir" fetch --prune
       if [[ -n "$branch" ]]; then
-        run_as_user git -C "$repo_dir" checkout -f "$branch"
-        run_as_user git -C "$repo_dir" reset --hard "origin/$branch"
+        git -C "$repo_dir" checkout -f "$branch"
+        git -C "$repo_dir" reset --hard "origin/$branch"
       else
-        run_as_user git -C "$repo_dir" pull --ff-only
+        git -C "$repo_dir" pull --ff-only
       fi
     fi
   elif [[ -e "$repo_dir" ]]; then
@@ -1400,16 +1384,16 @@ clone_or_update_git_repo() {
     backup_user_path "$repo_dir"
     safe_rm_rf "$repo_dir"
     if [[ -n "$branch" ]]; then
-      run_as_user git clone --branch "$branch" "$repo_url" "$repo_dir"
+      git clone --branch "$branch" "$repo_url" "$repo_dir"
     else
-      run_as_user git clone "$repo_url" "$repo_dir"
+      git clone "$repo_url" "$repo_dir"
     fi
   else
     log "Cloning $repo_url to $repo_dir."
     if [[ -n "$branch" ]]; then
-      run_as_user git clone --branch "$branch" "$repo_url" "$repo_dir"
+      git clone --branch "$branch" "$repo_url" "$repo_dir"
     else
-      run_as_user git clone "$repo_url" "$repo_dir"
+      git clone "$repo_url" "$repo_dir"
     fi
   fi
 }
@@ -1428,10 +1412,10 @@ install_mcmojave_cursors() {
     return 0
   fi
 
-  run_as_user mkdir -p "$TARGET_HOME/.local/share/icons"
-  replace_user_path_with_dir "$theme_dir" "$TARGET_HOME/.local/share/icons/$MCMOJAVE_CURSOR_THEME"
+  mkdir -p "$HOME/.local/share/icons"
+  replace_user_path_with_dir "$theme_dir" "$HOME/.local/share/icons/$MCMOJAVE_CURSOR_THEME"
 
-  record_change "Installed McMojave cursor theme to $TARGET_HOME/.local/share/icons/$MCMOJAVE_CURSOR_THEME."
+  record_change "Installed McMojave cursor theme to $HOME/.local/share/icons/$MCMOJAVE_CURSOR_THEME."
 }
 
 # Folders open in Luciole, and apps that ask the desktop to show a file
@@ -1440,10 +1424,10 @@ install_mcmojave_cursors() {
 # xdg-desktop-portal-umbriel's umbriel-portals.conf prefers it.
 configure_file_manager() {
   local service_src="/usr/share/dbus-1/services/dev.noctalia.luciole.FileManager1.service"
-  local service_dest="$TARGET_HOME/.local/share/dbus-1/services/org.freedesktop.FileManager1.service"
+  local service_dest="$HOME/.local/share/dbus-1/services/org.freedesktop.FileManager1.service"
 
   if have_command xdg-mime; then
-    if run_as_user xdg-mime default "$FILE_MANAGER_DESKTOP_ID" inode/directory; then
+    if xdg-mime default "$FILE_MANAGER_DESKTOP_ID" inode/directory; then
       record_change "Set $FILE_MANAGER_DESKTOP_ID as the app for folders."
     else
       warn "Could not set $FILE_MANAGER_DESKTOP_ID as the app for folders."
@@ -1631,16 +1615,43 @@ verify_config_source() {
 # existing ~/.config/niri is left alone.
 install_user_configs() {
   log "Installing repo configs and overwriting existing target config directories."
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$TARGET_HOME/.config/alacritty"
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$TARGET_HOME/.config/umbriel"
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$TARGET_HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$HOME/.config/alacritty"
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$HOME/.config/umbriel"
+  use_installed_cursor_theme
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
 
   # Only Luciole's config.toml: settings changed in Luciole's own settings
   # window live next to it in settings.toml, and are kept.
-  write_user_file "$TARGET_HOME/.config/luciole/config.toml" 0644 <"$CONFIG_SOURCE_DIR/luciole/config.toml"
-  record_change "Installed luciole config to $TARGET_HOME/.config/luciole/config.toml."
+  write_user_file "$HOME/.config/luciole/config.toml" 0644 <"$CONFIG_SOURCE_DIR/luciole/config.toml"
+  record_change "Installed luciole config to $HOME/.config/luciole/config.toml."
 
   validate_user_configs
+}
+
+cursor_theme_installed() {
+  local dir
+  for dir in "$HOME/.local/share/icons" "$HOME/.icons" /usr/local/share/icons /usr/share/icons; do
+    [[ -d "$dir/$1/cursors" ]] && return 0
+  done
+  return 1
+}
+
+# Switches to FALLBACK_CURSOR_THEME when GTK_CURSOR_THEME isn't installed,
+# so the desktop doesn't name a theme that doesn't exist: in the deployed
+# Umbriel config here, and in the environment and GTK settings written
+# after this.
+use_installed_cursor_theme() {
+  cursor_theme_installed "$GTK_CURSOR_THEME" && return 0
+
+  local absent_theme="$GTK_CURSOR_THEME"
+  GTK_CURSOR_THEME="$FALLBACK_CURSOR_THEME"
+  warn "Cursor theme $absent_theme is not installed; using $GTK_CURSOR_THEME instead. Re-run with the McMojave cursors selected to get it back."
+
+  local file
+  while IFS= read -r file; do
+    sed -i "s|^theme = \"$absent_theme\"\$|theme = \"$GTK_CURSOR_THEME\"|" "$file"
+    record_change "Set the cursor theme in $file to $GTK_CURSOR_THEME."
+  done < <(grep -rlFx "theme = \"$absent_theme\"" "$HOME/.config/umbriel" 2>/dev/null || true)
 }
 
 # Checks the deployed configs with the apps' own validators, when they're
@@ -1650,7 +1661,7 @@ validate_user_configs() {
   local output
 
   if have_command umbriel; then
-    if output="$(run_as_user umbriel config validate -c "$TARGET_HOME/.config/umbriel/config.toml" 2>&1)"; then
+    if output="$(umbriel config validate -c "$HOME/.config/umbriel/config.toml" 2>&1)"; then
       log "Umbriel config is valid."
     else
       warn "Umbriel reports problems in ~/.config/umbriel: $(tr '\n' ' ' <<<"$output")"
@@ -1658,7 +1669,7 @@ validate_user_configs() {
   fi
 
   if have_command luciole; then
-    if output="$(run_as_user luciole config validate "$TARGET_HOME/.config/luciole/config.toml" 2>&1)"; then
+    if output="$(luciole config validate "$HOME/.config/luciole/config.toml" 2>&1)"; then
       log "Luciole config is valid."
     else
       warn "Luciole reports problems in ~/.config/luciole/config.toml: $(tr '\n' ' ' <<<"$output")"
@@ -1674,10 +1685,10 @@ localized_pictures_dir() {
 
   local xdg_pictures=""
   if have_command xdg-user-dir; then
-    xdg_pictures="$(run_as_user xdg-user-dir PICTURES 2>/dev/null || true)"
+    xdg_pictures="$(xdg-user-dir PICTURES 2>/dev/null || true)"
   fi
 
-  if [[ -n "$xdg_pictures" && "$xdg_pictures" != "$TARGET_HOME" ]]; then
+  if [[ -n "$xdg_pictures" && "$xdg_pictures" != "$HOME" ]]; then
     printf '%s\n' "$xdg_pictures"
     return 0
   fi
@@ -1685,10 +1696,10 @@ localized_pictures_dir() {
   local user_locale="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
   case "$user_locale" in
     sv_SE*|sv_*)
-      printf '%s\n' "$TARGET_HOME/Bilder"
+      printf '%s\n' "$HOME/Bilder"
       ;;
     *)
-      printf '%s\n' "$TARGET_HOME/Pictures"
+      printf '%s\n' "$HOME/Pictures"
       ;;
   esac
 }
@@ -1699,7 +1710,7 @@ install_wallpapers() {
   wallpaper_dest="$pictures_dir/$WALLPAPER_SUBDIR"
   archive="$CONFIG_SOURCE_DIR/wallpapers/$WALLPAPER_ARCHIVE_NAME"
 
-  run_as_user mkdir -p "$pictures_dir"
+  mkdir -p "$pictures_dir"
 
   if [[ -f "$archive" ]]; then
     log "Extracting repo wallpapers ($WALLPAPER_ARCHIVE_NAME) into $wallpaper_dest."
@@ -1749,7 +1760,7 @@ noctalia_wallpaper_outputs() {
 configure_noctalia_settings() {
   local wallpaper_dir
   local wallpaper_path
-  local config_file="$TARGET_HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE"
+  local config_file="$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE"
   local marker_begin="# BEGIN fedora-umbriel-setup generated wallpaper settings"
   local marker_end="# END fedora-umbriel-setup generated wallpaper settings"
   # The same block, written before the project was renamed from linux-niri.
@@ -1762,8 +1773,8 @@ configure_noctalia_settings() {
   wallpaper_dir="$(localized_pictures_dir)/$WALLPAPER_SUBDIR"
   wallpaper_path="$wallpaper_dir/$NOCTALIA_WALLPAPER_FILE"
 
-  run_as_user mkdir -p "$(dirname "$config_file")"
-  [[ -f "$config_file" ]] || run_as_user touch "$config_file"
+  mkdir -p "$(dirname "$config_file")"
+  [[ -f "$config_file" ]] || touch "$config_file"
   backup_user_path "$config_file"
 
   # Copies everything except the previous generated block, and drops blank
@@ -1810,11 +1821,11 @@ EOF
   fi
 
   chmod 0644 "$tmp"
-  run_as_user install -m 0644 "$tmp" "$config_file"
+  install -m 0644 "$tmp" "$config_file"
   rm -f "$tmp"
 
   if have_command noctalia; then
-    run_as_user noctalia config validate "$config_file" || warn "Noctalia config validation failed for $config_file."
+    noctalia config validate "$config_file" || warn "Noctalia config validation failed for $config_file."
   fi
 
   record_change "Configured Noctalia wallpaper settings in $config_file."
@@ -1825,14 +1836,14 @@ configure_user_environment() {
   # Umbriel sets them, and xdg-desktop-portal picks its portals by them.
   # Written under the project's old name (linux-niri). Removed so the same
   # variables aren't set by two files.
-  local old_environment_file="$TARGET_HOME/.config/environment.d/10-fedora-niri-setup.conf"
+  local old_environment_file="$HOME/.config/environment.d/10-fedora-niri-setup.conf"
   if [[ -f "$old_environment_file" ]]; then
     backup_user_path "$old_environment_file"
-    run_as_user rm -f -- "$old_environment_file"
+    rm -f -- "$old_environment_file"
     record_change "Removed $old_environment_file, replaced by 10-fedora-umbriel-setup.conf."
   fi
 
-  write_user_file "$TARGET_HOME/.config/environment.d/10-fedora-umbriel-setup.conf" 0644 <<EOF
+  write_user_file "$HOME/.config/environment.d/10-fedora-umbriel-setup.conf" 0644 <<EOF
 MOZ_ENABLE_WAYLAND=1
 QT_QPA_PLATFORM=wayland;xcb
 QT_WAYLAND_DISABLE_WINDOWDECORATION=1
@@ -1841,13 +1852,13 @@ XCURSOR_THEME=$GTK_CURSOR_THEME
 XCURSOR_SIZE=$XCURSOR_SIZE
 EOF
 
-  write_user_file "$TARGET_HOME/.icons/default/index.theme" 0644 <<EOF
+  write_user_file "$HOME/.icons/default/index.theme" 0644 <<EOF
 [Icon Theme]
 Inherits=$GTK_CURSOR_THEME
 EOF
 
   if have_command xdg-user-dirs-update; then
-    run_as_user xdg-user-dirs-update || warn "xdg-user-dirs-update failed for $TARGET_USER."
+    xdg-user-dirs-update || warn "xdg-user-dirs-update failed."
   fi
 
   record_change "Configured basic user environment, cursor defaults, and Wayland app settings."
@@ -1856,7 +1867,7 @@ EOF
 upsert_gtk_settings_file() {
   local path="$1"
   local tmp
-  run_as_user mkdir -p "$(dirname "$path")"
+  mkdir -p "$(dirname "$path")"
   backup_user_path "$path"
   tmp="$(mktemp)"
 
@@ -1923,24 +1934,24 @@ EOF
   fi
 
   chmod 0644 "$tmp"
-  run_as_user install -m 0644 "$tmp" "$path"
+  install -m 0644 "$tmp" "$path"
   rm -f "$tmp"
 }
 
 configure_gtk_dark_mode() {
-  upsert_gtk_settings_file "$TARGET_HOME/.config/gtk-3.0/settings.ini"
-  upsert_gtk_settings_file "$TARGET_HOME/.config/gtk-4.0/settings.ini"
+  upsert_gtk_settings_file "$HOME/.config/gtk-3.0/settings.ini"
+  upsert_gtk_settings_file "$HOME/.config/gtk-4.0/settings.ini"
 
-  if [[ "$(run_as_user gsettings writable org.gnome.desktop.interface color-scheme 2>/dev/null)" == "true" ]]; then
-    run_as_user gsettings set org.gnome.desktop.interface color-scheme "$GTK_COLOR_SCHEME" || warn "Could not set GNOME color-scheme."
+  if [[ "$(gsettings writable org.gnome.desktop.interface color-scheme 2>/dev/null)" == "true" ]]; then
+    gsettings set org.gnome.desktop.interface color-scheme "$GTK_COLOR_SCHEME" || warn "Could not set GNOME color-scheme."
   fi
 
-  if [[ "$(run_as_user gsettings writable org.gnome.desktop.interface gtk-theme 2>/dev/null)" == "true" ]]; then
-    run_as_user gsettings set org.gnome.desktop.interface gtk-theme "$GTK_THEME_NAME" || warn "Could not set GNOME gtk-theme."
+  if [[ "$(gsettings writable org.gnome.desktop.interface gtk-theme 2>/dev/null)" == "true" ]]; then
+    gsettings set org.gnome.desktop.interface gtk-theme "$GTK_THEME_NAME" || warn "Could not set GNOME gtk-theme."
   fi
 
-  if [[ "$(run_as_user gsettings writable org.gnome.desktop.interface cursor-theme 2>/dev/null)" == "true" ]]; then
-    run_as_user gsettings set org.gnome.desktop.interface cursor-theme "$GTK_CURSOR_THEME" || warn "Could not set GNOME cursor-theme."
+  if [[ "$(gsettings writable org.gnome.desktop.interface cursor-theme 2>/dev/null)" == "true" ]]; then
+    gsettings set org.gnome.desktop.interface cursor-theme "$GTK_CURSOR_THEME" || warn "Could not set GNOME cursor-theme."
   fi
 
   record_change "Configured basic GTK dark-mode and cursor preferences."
@@ -1960,6 +1971,46 @@ ensure_greeter_user() {
     --shell /usr/sbin/nologin \
     "$GREETD_USER"
   record_change "Created system user $GREETD_USER for greetd."
+}
+
+# The greeter's state folder belongs to the greetd user. Noctalia Greeter's
+# tmpfiles.d entry assumes that user is "greetd" and resets the folder to it
+# on every boot, so a different GREETD_USER gets a matching override.
+configure_greeter_state_dir() {
+  local override=/etc/tmpfiles.d/noctalia-greeter.conf
+
+  if [[ "$GREETD_USER" != "greetd" ]]; then
+    write_system_file "$override" 0644 <<EOF
+# Written by fedora-umbriel-setup: the greetd user here is $GREETD_USER.
+d /var/lib/noctalia-greeter 0750 $GREETD_USER $GREETD_USER -
+EOF
+  elif run_sudo test -f "$override" && run_sudo grep -q 'fedora-umbriel-setup' "$override"; then
+    backup_system_path "$override"
+    run_sudo rm -f -- "$override"
+    record_change "Removed $override (the greetd user is greetd again)."
+  fi
+
+  run_sudo systemd-tmpfiles --create noctalia-greeter.conf ||
+    run_sudo install -d -m 0750 -o "$GREETD_USER" -g "$GREETD_USER" /var/lib/noctalia-greeter
+  run_sudo chown -R "$GREETD_USER:$GREETD_USER" /var/lib/greetd /var/lib/noctalia-greeter
+}
+
+# Undoes what earlier versions of this script left behind: greeter.conf,
+# which Noctalia Greeter never read (its settings are in greeter.toml), and
+# log files it doesn't write (it logs to the journal). The "greeter" user
+# they ran the greeter as is left alone; remove it with: sudo userdel greeter
+remove_old_greeter_files() {
+  local old_config=/var/lib/noctalia-greeter/greeter.conf
+  if run_sudo test -e "$old_config"; then
+    backup_system_path "$old_config"
+    run_sudo rm -f -- "$old_config"
+    record_change "Removed $old_config (replaced by greeter.toml)."
+  fi
+
+  run_sudo rm -f -- /var/lib/noctalia-greeter/greeter.log
+  if run_sudo test -e /var/log/noctalia-greeter.log && ! run_sudo test -s /var/log/noctalia-greeter.log; then
+    run_sudo rm -f -- /var/log/noctalia-greeter.log
+  fi
 }
 
 configure_noctalia_greeter() {
@@ -1982,14 +2033,13 @@ configure_noctalia_greeter() {
     warn "No $DESKTOP_SESSION_NAME.desktop in /usr/share/wayland-sessions. Noctalia Greeter may not list Umbriel."
   fi
 
-  run_sudo install -d -m 0755 /etc/greetd /var/lib/greetd /var/lib/noctalia-greeter /var/log
-  run_sudo touch /var/log/noctalia-greeter.log /var/lib/noctalia-greeter/greeter.log
-  run_sudo chown -R "$GREETD_USER:$GREETD_USER" /var/lib/greetd /var/lib/noctalia-greeter
-  run_sudo chown "$GREETD_USER:$GREETD_USER" /var/log/noctalia-greeter.log
+  run_sudo install -d -m 0755 /etc/greetd
+  configure_greeter_state_dir
+  remove_old_greeter_files
 
   local escaped_command
   local escaped_user
-  escaped_command="$(toml_escape "$NOCTALIA_GREETER_SESSION_BIN -- --session $DESKTOP_SESSION_NAME")"
+  escaped_command="$(toml_escape "$NOCTALIA_GREETER_SESSION_BIN")"
   escaped_user="$(toml_escape "$GREETD_USER")"
 
   write_system_file /etc/greetd/config.toml 0644 <<EOF
@@ -2001,11 +2051,18 @@ command = "$escaped_command"
 user = "$escaped_user"
 EOF
 
-  write_system_file /var/lib/noctalia-greeter/greeter.conf 0644 <<EOF
-keyboard_layout="$XKB_LAYOUT"
-default_session="$DESKTOP_SESSION_NAME"
+  # Owned by root, so the greeter can read it but not change it; what it
+  # remembers goes to sync.toml beside it.
+  write_system_file /var/lib/noctalia-greeter/greeter.toml 0644 <<EOF
+# Written by fedora-umbriel-setup; re-running it replaces this file (the old
+# one is backed up). Keys: https://docs.noctalia.dev/greeter/configuration
+
+[session]
+default = "$(toml_escape "$DESKTOP_SESSION_NAME")"
+
+[keyboard]
+layout = "$(toml_escape "$XKB_LAYOUT")"
 EOF
-  run_sudo chown "$GREETD_USER:$GREETD_USER" /var/lib/noctalia-greeter/greeter.conf
 
   if [[ "$DISABLE_CONFLICTING_DISPLAY_MANAGERS" == "1" ]]; then
     local service
@@ -2027,12 +2084,19 @@ EOF
   record_change "Configured greetd to launch Noctalia Greeter with $DESKTOP_SESSION_NAME as the default session."
 }
 
-download_as_user() {
+download_file() {
   local url="$1"
   local dest="$2"
 
-  run_as_user mkdir -p "$(dirname "$dest")"
-  run_as_user curl -fL "$url" -o "$dest"
+  mkdir -p "$(dirname "$dest")"
+  curl -fL "$url" -o "$dest"
+}
+
+# True if $1 is a complete RPM package: rpm checks its digests, which also
+# catches an HTML page or a cut-off download. The signature isn't checked
+# (rEFInd's key isn't imported).
+is_valid_rpm() {
+  rpm -K --nosignature "$1" >/dev/null 2>&1
 }
 
 # The rEFInd, lsfg-vk and Sunshine steps return 1 (after a warning) instead
@@ -2123,17 +2187,17 @@ install_refind_package() {
     return 0
   fi
 
-  local rpm_path="$TARGET_HOME/.cache/fedora-umbriel-setup/downloads/refind-${REFIND_VERSION}-1.x86_64.rpm"
-  if run_as_user test -f "$rpm_path" && file "$rpm_path" 2>/dev/null | grep -qi 'RPM'; then
+  local rpm_path="$HOME/.cache/fedora-umbriel-setup/downloads/refind-${REFIND_VERSION}-1.x86_64.rpm"
+  if [[ -f "$rpm_path" ]] && is_valid_rpm "$rpm_path"; then
     log "Using already-downloaded rEFInd $REFIND_VERSION package."
   else
     log "Downloading rEFInd $REFIND_VERSION."
-    download_as_user "$REFIND_RPM_URL" "$rpm_path" || {
+    download_file "$REFIND_RPM_URL" "$rpm_path" || {
       warn "Could not download rEFInd from $REFIND_RPM_URL. Check REFIND_VERSION / REFIND_RPM_URL."
       return 1
     }
     # SourceForge sometimes serves an HTML page instead of the file.
-    file "$rpm_path" 2>/dev/null | grep -qi 'RPM' || {
+    is_valid_rpm "$rpm_path" || {
       warn "The download at $rpm_path is not an RPM (SourceForge likely served a web page instead). Download the .rpm manually and set REFIND_RPM_URL=file://<path>."
       return 1
     }
@@ -2456,28 +2520,28 @@ clone_or_update_lsfg_vk() {
 
   if [[ -d "$dir/.git" ]]; then
     log "Updating the lsfg-vk checkout at $dir."
-    run_as_user git -C "$dir" fetch --tags origin || {
+    git -C "$dir" fetch --tags origin || {
       warn "Could not fetch lsfg-vk updates."
       return 1
     }
     if [[ -z "$LSFG_VK_REPO_TAG" ]]; then
-      { run_as_user git -C "$dir" checkout main || run_as_user git -C "$dir" checkout master; } &&
-        run_as_user git -C "$dir" pull --ff-only || {
+      { git -C "$dir" checkout main || git -C "$dir" checkout master; } &&
+        git -C "$dir" pull --ff-only || {
         warn "Could not update lsfg-vk to the latest source."
         return 1
       }
     fi
   else
     log "Cloning lsfg-vk from $LSFG_VK_REPO_URL."
-    run_as_user mkdir -p "$(dirname "$dir")"
-    run_as_user git clone "$LSFG_VK_REPO_URL" "$dir" || {
+    mkdir -p "$(dirname "$dir")"
+    git clone "$LSFG_VK_REPO_URL" "$dir" || {
       warn "Could not clone lsfg-vk."
       return 1
     }
   fi
 
   if [[ -n "$LSFG_VK_REPO_TAG" ]]; then
-    run_as_user git -C "$dir" checkout "tags/$LSFG_VK_REPO_TAG" || {
+    git -C "$dir" checkout "tags/$LSFG_VK_REPO_TAG" || {
       warn "Could not check out lsfg-vk tag $LSFG_VK_REPO_TAG."
       return 1
     }
@@ -2545,7 +2609,7 @@ install_lsfg_vk() {
   [[ "$LSFG_VK_BUILD_UI" == "1" ]] && ui_flag=ON
 
   log "Configuring the lsfg-vk build (prefix: $LSFG_VK_INSTALL_PREFIX, type: $LSFG_VK_BUILD_TYPE, UI: $ui_flag)."
-  run_as_user cmake -S "$LSFG_VK_BUILD_DIR" -B "$LSFG_VK_BUILD_DIR/build" -G Ninja \
+  cmake -S "$LSFG_VK_BUILD_DIR" -B "$LSFG_VK_BUILD_DIR/build" -G Ninja \
     -DCMAKE_BUILD_TYPE="$LSFG_VK_BUILD_TYPE" \
     -DCMAKE_INTERPROCEDURAL_OPTIMIZATION="$lto_flag" \
     -DCMAKE_INSTALL_PREFIX="$LSFG_VK_INSTALL_PREFIX" \
@@ -2556,7 +2620,7 @@ install_lsfg_vk() {
   }
 
   log "Building lsfg-vk (this can take a while)."
-  run_as_user cmake --build "$LSFG_VK_BUILD_DIR/build" || {
+  cmake --build "$LSFG_VK_BUILD_DIR/build" || {
     warn "The lsfg-vk build failed."
     return 1
   }
@@ -2573,13 +2637,12 @@ install_lsfg_vk() {
 
   if have_command lsfg-vk-cli; then
     log "Running the lsfg-vk-cli healthcheck."
-    run_as_user lsfg-vk-cli healthcheck || warn "The lsfg-vk-cli healthcheck reported issues; see its output above."
+    lsfg-vk-cli healthcheck || warn "The lsfg-vk-cli healthcheck reported issues; see its output above."
   else
     warn "lsfg-vk-cli was not found on PATH after installing; skipped its healthcheck."
   fi
 }
 
-# Sets output_name (the connector Sunshine captures) in sunshine.conf.
 # Sets output_name (and capture, unless SUNSHINE_CAPTURE_METHOD is empty) in
 # sunshine.conf, keeping everything else in it.
 configure_sunshine_capture_output() {
@@ -2765,7 +2828,7 @@ main() {
   setup_menu
   section "Fedora Umbriel setup"
   log "Mode: $([[ "$SETUP_MODE" == "configs" ]] && printf 'update configs only' || printf 'full install')"
-  resolve_target_user
+  log_setup_paths
   prepare_runtime
   start_progress
 

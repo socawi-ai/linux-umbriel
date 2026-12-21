@@ -88,7 +88,7 @@ blur = false
 
 [[window_rule]]
 match.app_id = ['^firefox$', '^org[.]mozilla[.]firefox$', '^firefoxdeveloperedition$']
-match.title = '(Library|Downloads|Bibliotek|Hämtningar|Hämtade filer)'
+match.title = '^(Library|Downloads|Bibliotek|Hämtningar|Hämtade filer)$'
 default_floating = true
 
 [[window_rule]]
