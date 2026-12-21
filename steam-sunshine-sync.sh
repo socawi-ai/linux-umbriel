@@ -26,12 +26,15 @@ FETCH_COVER_ART="${FETCH_COVER_ART:-1}"
 SELECTION_DIR="${SELECTION_DIR:-$HOME/.config/steam-sunshine-sync}"
 SELECTION_FILE="${SELECTION_FILE:-$SELECTION_DIR/selected-games.txt}"
 
-# Always on: every synced game switches niri to the streaming workspace via
-# prep-cmd when the stream starts, and back to the native workspace when it
-# ends -- so Moonlight always lands on the right screen/workspace regardless
-# of what was focused beforehand.
-NIRI_STREAM_WORKSPACE="${NIRI_STREAM_WORKSPACE:-Stream}"
-NIRI_NATIVE_WORKSPACE="${NIRI_NATIVE_WORKSPACE:-Web}"
+# Always on: every synced game switches Umbriel to the streaming workspace
+# via prep-cmd when the stream starts, and back to the native workspace when
+# it ends -- so Moonlight always lands on the right screen/workspace
+# regardless of what was focused beforehand. Names are Umbriel workspace
+# names (umbriel/cfg/workspaces.toml), matched case-sensitively, so letters,
+# digits, '-', '_' and '.' only. The NIRI_* names from before the move to
+# Umbriel still work.
+STREAM_WORKSPACE="${STREAM_WORKSPACE:-${NIRI_STREAM_WORKSPACE:-Stream}}"
+NATIVE_WORKSPACE="${NATIVE_WORKSPACE:-${NIRI_NATIVE_WORKSPACE:-Web}}"
 
 # Always on: quits Steam via prep-cmd's undo when the stream ends (nothing
 # runs on start -- Steam is already up, since it owns the game being
@@ -162,8 +165,8 @@ Options:
 
 Config is overridable via environment variables; see the top of this
 script for the full list (SUNSHINE_APPS_JSON, SUNSHINE_COVERS_DIR,
-SELECTION_FILE, STEAM_LAUNCH_COMMAND, NIRI_STREAM_WORKSPACE,
-NIRI_NATIVE_WORKSPACE, QUIT_STEAM_ON_STREAM_END, ...).
+SELECTION_FILE, STEAM_LAUNCH_COMMAND, STREAM_WORKSPACE, NATIVE_WORKSPACE,
+QUIT_STEAM_ON_STREAM_END, ...).
 EOF
 }
 
@@ -558,6 +561,28 @@ prune_backups() {
   rm -f -- "${backups[@]:0:${#backups[@]}-keep}"
 }
 
+# The prep-cmd that switches Umbriel to workspace $1.
+#
+# Sunshine runs prep-cmd without a shell, as a systemd user service, so:
+# - it goes through sh -c, in double quotes (Sunshine splits the command
+#   line like a shell would, but doesn't expand anything), with no quotes
+#   inside: hence the restricted workspace names;
+# - Sunshine may not have UMBRIEL_SOCKET, depending on whether it started
+#   before Umbriel published its environment, so it falls back to the newest
+#   umbriel-*.sock in the runtime directory (an empty value means "look in
+#   the default place" to umbriel);
+# - it never fails: a failing "do" command makes Sunshine refuse the stream,
+#   and a wrong workspace beats no stream. umbriel's error still lands in
+#   Sunshine's log.
+umbriel_workspace_command() {
+  local workspace="$1"
+  [[ "$workspace" =~ ^[A-Za-z0-9._-]+$ ]] ||
+    die "Workspace name '$workspace' can't be used in Sunshine's command line: use letters, digits, '-', '_' and '.' only."
+
+  # shellcheck disable=SC2016 # Expanded by sh at stream time, not here.
+  printf 'sh -c "test -S ${UMBRIEL_SOCKET:-/nonexistent} || UMBRIEL_SOCKET=$(ls -t ${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/umbriel-*.sock 2>/dev/null | head -n 1); export UMBRIEL_SOCKET; umbriel msg workspace-switch %s || true"' "$workspace"
+}
+
 sync_apps_json() {
   mkdir -p "$SUNSHINE_CONFIG_DIR"
 
@@ -591,15 +616,15 @@ sync_apps_json() {
       --arg appid "$appid" \
       --arg launch "$STEAM_LAUNCH_COMMAND" \
       --arg image "$image" \
-      --arg stream_ws "$NIRI_STREAM_WORKSPACE" \
-      --arg native_ws "$NIRI_NATIVE_WORKSPACE" \
+      --arg switch_to_stream "$(umbriel_workspace_command "$STREAM_WORKSPACE")" \
+      --arg switch_to_native "$(umbriel_workspace_command "$NATIVE_WORKSPACE")" \
       --argjson quit_steam "$([[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]] && printf true || printf false)" \
       '{name: $name, detached: [$launch + " steam://rungameid/" + $appid]}
        + (if $image != "" then {"image-path": $image} else {} end)
        + {"prep-cmd": (
            [{
-             "do": ("niri msg action focus-workspace " + $stream_ws),
-             "undo": ("niri msg action focus-workspace " + $native_ws)
+             "do": $switch_to_stream,
+             "undo": $switch_to_native
            }]
            + (if $quit_steam then
                [{
@@ -617,7 +642,7 @@ sync_apps_json() {
 
   if [[ "$DRY_RUN" == "1" ]]; then
     log "Dry run: would sync $(jq 'length' <<<"$new_apps") game(s) into $SUNSHINE_APPS_JSON (nothing written)."
-    log "Dry run: each would switch niri to the '$NIRI_STREAM_WORKSPACE' workspace while streaming, and back to '$NIRI_NATIVE_WORKSPACE' afterwards."
+    log "Dry run: each would switch Umbriel to the '$STREAM_WORKSPACE' workspace while streaming, and back to '$NATIVE_WORKSPACE' afterwards."
     if [[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]]; then
       log "Dry run: each would quit Steam when the stream ends."
     fi
@@ -640,7 +665,7 @@ sync_apps_json() {
   printf '%s\n' "$merged" | jq '.' > "$SUNSHINE_APPS_JSON.tmp"
   mv "$SUNSHINE_APPS_JSON.tmp" "$SUNSHINE_APPS_JSON"
   record_change "Synced $(jq 'length' <<<"$new_apps") Steam game(s) into $SUNSHINE_APPS_JSON."
-  record_change "Every synced game will switch niri to the '$NIRI_STREAM_WORKSPACE' workspace while streaming, and back to '$NIRI_NATIVE_WORKSPACE' when the stream ends."
+  record_change "Every synced game will switch Umbriel to the '$STREAM_WORKSPACE' workspace while streaming, and back to '$NATIVE_WORKSPACE' when the stream ends."
 
   if [[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]]; then
     record_change "Every synced game will quit Steam when the stream ends."
@@ -727,6 +752,11 @@ main() {
     list_selection
     exit 0
   fi
+
+  # Checked here: inside sync_apps_json the commands are built in $(...),
+  # where a bad name couldn't stop the script.
+  umbriel_workspace_command "$STREAM_WORKSPACE" >/dev/null
+  umbriel_workspace_command "$NATIVE_WORKSPACE" >/dev/null
 
   check_dependencies
   resolve_steam_launch_command

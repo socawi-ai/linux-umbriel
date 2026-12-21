@@ -92,7 +92,7 @@ The whiptail menu and progress gauge need a terminal: run under `TERM=xterm-256c
 - Named workspaces (`workspaces.toml`): Web and Dev on DP-1, Stream on DP-2. `Mod+1..9` switch by position (`workspace-switch --index N`), like niri's `focus-workspace N`.
 - Names shared across files must stay in sync:
   - Steam Big Picture opens on Stream (`rules.toml`).
-  - `steam-sunshine-sync.sh` switches to `NIRI_STREAM_WORKSPACE=Stream` when a stream starts and to `NIRI_NATIVE_WORKSPACE=Web` when it ends. It still does that with `niri msg action focus-workspace`; porting it to `umbriel msg workspace-switch <name>` is not done yet.
+  - `steam-sunshine-sync.sh` switches to `STREAM_WORKSPACE=Stream` when a stream starts and to `NATIVE_WORKSPACE=Web` when it ends (the old `NIRI_*` names still work).
   - The installer sets Sunshine's capture output to `SUNSHINE_CAPTURE_OUTPUT=DP-2`.
 
 ## steam-sunshine-sync.sh
@@ -101,5 +101,7 @@ Standalone and safe to re-run.
 - Finds Steam libraries (native or Flatpak) via `libraryfolders.vdf` and games via `appmanifest_*.acf`.
 - Lets the user pick games in a whiptail/dialog checklist (with a plain fallback) and saves the selection under `~/.config/steam-sunshine-sync/`.
 - Rewrites only its own slice of Sunshine's `apps.json`: entries whose `detached` command contains `steam://rungameid/`. Hand-added apps are never touched.
-- Entries get niri workspace switching (`prep-cmd`), optional Steam quit on stream end, and cover art from Steam's CDN.
+- Entries get Umbriel workspace switching (`prep-cmd`), optional Steam quit on stream end, and cover art from Steam's CDN.
+- `umbriel_workspace_command` builds the switch command. Sunshine runs `prep-cmd` without a shell and splits it like one, so the command is `sh -c "..."` with no quotes inside, which is why workspace names are limited to `[A-Za-z0-9._-]`. Sunshine is a systemd user service and may lack `UMBRIEL_SOCKET`, so the command falls back to the newest `$XDG_RUNTIME_DIR/umbriel-*.sock`. It ends in `|| true`, because a failing `do` command makes Sunshine refuse the stream.
+- The installer sets Sunshine's `output_name` and `capture` (`SUNSHINE_CAPTURE_METHOD=wlr`, from Umbriel's streaming guide) in `sunshine.conf`, keeping its other settings.
 - Installs its own dependencies (`jq`, whiptail) via dnf.

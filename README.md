@@ -244,8 +244,9 @@ the Vulkan loader loads the layer.
 ### Sunshine
 
 [Sunshine](https://github.com/LizardByte/Sunshine) is installed from
-LizardByte's COPR, set to capture DP-2 (`SUNSHINE_CAPTURE_OUTPUT`), and
-started on login. Open https://localhost:47990 once afterwards to create
+LizardByte's COPR, set to capture DP-2 (`SUNSHINE_CAPTURE_OUTPUT`) with
+wlr-screencopy (`capture = wlr`, as Umbriel's streaming guide does;
+`SUNSHINE_CAPTURE_METHOD`), and started on login. Open https://localhost:47990 once afterwards to create
 Sunshine's admin login.
 
 ### Add Steam games to Sunshine
@@ -261,9 +262,15 @@ bash ~/.cache/fedora-umbriel-setup/linux-umbriel/steam-sunshine-sync.sh --select
 
 `--select` opens the game picker, `--help` shows the rest.
 
-**Not done yet:** the script still switches workspaces with `niri msg`, so
-under Umbriel a stream doesn't move to the Stream workspace and back. The
-games themselves stream as before.
+When a synced game's stream starts, Umbriel switches to the Stream workspace
+(where Steam Big Picture opens, on DP-2); when it ends, Umbriel switches back
+to Web and Steam quits. Change the workspaces with `STREAM_WORKSPACE` and
+`NATIVE_WORKSPACE`, and keep Steam running with `QUIT_STEAM_ON_STREAM_END=0`.
+If Umbriel can't be reached, the stream still starts, and the error is in
+Sunshine's log (`journalctl --user -u app-dev.lizardbyte.app.Sunshine`).
+
+Machines that synced games before the move to Umbriel need one more run of
+the script, so those games get the Umbriel commands instead of niri's.
 
 ## Upgrading from linux-niri
 
@@ -275,6 +282,10 @@ On a machine set up by linux-niri, it:
 - swaps the COPR's `noctalia-git` for Fedora's `noctalia` (they conflict)
 - replaces the old `environment.d` file and Noctalia wallpaper settings with
   the new ones
+
+Then run `steam-sunshine-sync.sh` once more (see
+[Add Steam games to Sunshine](#add-steam-games-to-sunshine)), so games synced
+for niri switch workspaces under Umbriel.
 
 It doesn't uninstall niri or Nautilus: niri stays in the login screen's
 session list as a fallback, and `~/.config/niri` is left alone. The repo's

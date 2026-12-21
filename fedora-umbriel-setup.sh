@@ -154,6 +154,9 @@ SUNSHINE_COPR="${SUNSHINE_COPR:-lizardbyte/stable}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
 # The connector Sunshine streams (find names with: umbriel outputs).
 SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-2}"
+# How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
+# guide uses. Empty leaves Sunshine's own choice.
+SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"
 # Defaults under the target user's home, set in resolve_target_user.
 SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-}"
 
@@ -2577,23 +2580,34 @@ install_lsfg_vk() {
 }
 
 # Sets output_name (the connector Sunshine captures) in sunshine.conf.
+# Sets output_name (and capture, unless SUNSHINE_CAPTURE_METHOD is empty) in
+# sunshine.conf, keeping everything else in it.
 configure_sunshine_capture_output() {
   local config_file="$SUNSHINE_CONFIG_DIR/sunshine.conf"
-  local tmp
+  local -a settings=("output_name = $SUNSHINE_CAPTURE_OUTPUT")
+  [[ -z "$SUNSHINE_CAPTURE_METHOD" ]] || settings+=("capture = $SUNSHINE_CAPTURE_METHOD")
+  local wanted needs_update=0 tmp
 
-  if [[ -f "$config_file" ]] && grep -qE "^output_name *= *$SUNSHINE_CAPTURE_OUTPUT\$" "$config_file"; then
-    log "Sunshine's capture output is already $SUNSHINE_CAPTURE_OUTPUT."
+  for wanted in "${settings[@]}"; do
+    [[ -f "$config_file" ]] && grep -qxF -- "$wanted" "$config_file" || needs_update=1
+  done
+  if ((!needs_update)); then
+    log "Sunshine's capture settings are already: ${settings[*]}."
     return 0
   fi
 
   tmp="$(mktemp)"
   if [[ -f "$config_file" ]]; then
-    grep -v '^output_name' "$config_file" >"$tmp" || true
+    if [[ -n "$SUNSHINE_CAPTURE_METHOD" ]]; then
+      grep -vE '^[[:space:]]*(output_name|capture)[[:space:]]*=' "$config_file" >"$tmp" || true
+    else
+      grep -vE '^[[:space:]]*output_name[[:space:]]*=' "$config_file" >"$tmp" || true
+    fi
   fi
-  printf 'output_name = %s\n' "$SUNSHINE_CAPTURE_OUTPUT" >>"$tmp"
+  printf '%s\n' "${settings[@]}" >>"$tmp"
   write_user_file "$config_file" 0644 <"$tmp"
   rm -f "$tmp"
-  record_change "Set Sunshine's capture output (output_name) to $SUNSHINE_CAPTURE_OUTPUT in $config_file."
+  record_change "Set Sunshine's capture settings in $config_file: ${settings[*]}."
 }
 
 # Sunshine's user service as installed: app-dev.lizardbyte.app.Sunshine in
