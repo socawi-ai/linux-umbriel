@@ -1671,6 +1671,7 @@ install_user_configs() {
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$HOME/.config/alacritty"
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$HOME/.config/umbriel"
   use_installed_cursor_theme
+  use_native_proton_mail_bind
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
 
   # Only Luciole's config.toml: settings changed in Luciole's own settings
@@ -1705,6 +1706,15 @@ use_installed_cursor_theme() {
     sed -i "s|^theme = \"$REPO_CURSOR_THEME\"\$|theme = \"$GTK_CURSOR_THEME\"|" "$file"
     record_change "Set the cursor theme in $file to $GTK_CURSOR_THEME."
   done < <(grep -rlFx "theme = \"$REPO_CURSOR_THEME\"" "$HOME/.config/umbriel" 2>/dev/null || true)
+}
+
+# The repo's Umbriel keybinds launch Proton Mail as Fedora's Flatpak. On Arch
+# it comes from the AUR as the proton-mail command, so point the bind there.
+use_native_proton_mail_bind() {
+  local file="$HOME/.config/umbriel/cfg/keybinds.toml"
+  [[ -f "$file" ]] && grep -qF 'spawn flatpak run me.proton.Mail' "$file" || return 0
+  sed -i 's|spawn flatpak run me\.proton\.Mail|spawn proton-mail|' "$file"
+  record_change "Pointed the Proton Mail keybind in $file at proton-mail."
 }
 
 # Checks the deployed configs with the apps' own validators, when they're

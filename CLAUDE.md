@@ -86,6 +86,8 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 
 **Cursor theme**: `use_installed_cursor_theme` switches `GTK_CURSOR_THEME` to `FALLBACK_CURSOR_THEME` (Adwaita) when it isn't installed, so nothing names a theme that doesn't exist. The repo's `umbriel/cfg/input.toml` names `REPO_CURSOR_THEME` (`McMojave-cursors`); when the theme in use differs (the fallback, a user choice, or Arch's AUR package, whose theme is `mcmojave-cursors`), the deployed copy's theme line is changed to it.
 
+**Proton Mail bind (Arch)**: the repo's `umbriel/cfg/keybinds.toml` launches Proton Mail as Fedora's Flatpak (`spawn flatpak run me.proton.Mail`). The Arch installer's `use_native_proton_mail_bind` rewrites the deployed copy to `spawn proton-mail`, the AUR package's command. Umbriel's docs don't say whether `spawn` runs through a shell, so the bind isn't written as a shell fallback.
+
 **Boot**: Plymouth and GRUB look are set early, and kernel options (Plymouth, `nowatchdog`) are set with `grubby`.
 - When rEFInd is enabled, it's the first firmware entry and boots the kernels in `/boot` directly (firmware → rEFInd → kernel). It's installed without shim and needs Secure Boot off: rEFInd 0.14.2 can't be loaded by Fedora's shim 16 (rhboot/shim#803).
 - With Secure Boot on, `install_refind` skips rEFInd and removes its firmware entries. It also needs `/boot` on its own ext4 partition.
