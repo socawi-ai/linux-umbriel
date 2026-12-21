@@ -1,0 +1,16 @@
+# ────────────── Outputs ──────────────
+# https://docs.noctalia.dev/umbriel/outputs/
+# Names and modes: umbriel outputs
+
+# Main monitor, 3440x1440 ultrawide.
+[output.DP-1]
+mode = "3440x1440@143.923"
+scale = 1
+position = [0, 0]
+focus_at_startup = true
+
+# Second output, used for Sunshine streaming.
+[output.DP-2]
+mode = "1920x1080@60"
+scale = 1
+position = [3440, 0]

@@ -1,0 +1,38 @@
+# ────────────── Layout and look ──────────────
+# https://docs.noctalia.dev/umbriel/layout/
+# https://docs.noctalia.dev/umbriel/appearance/
+
+[layout]
+mode = "scrolling"
+# 16px gaps, comfortable on a 3440x1440 ultrawide.
+gap = 16
+# Mod+R cycles the focused column through these widths.
+extent_presets = [0.25, 0.33333, 0.5, 0.66667, 0.75]
+
+[layout.scrolling]
+# A third of the screen, so 3 windows fit side by side on the ultrawide.
+default_extent_fraction = 0.33333
+# Don't constantly re-center, but center when columns overflow, and center
+# a lone column instead of pinning it to the left.
+center_focused = "on_overflow"
+center_underfull_strip = true
+
+[appearance]
+corner_radius = 15
+border_width = 2
+
+# Blur behind translucent windows and Noctalia's panels, a little softer
+# than Umbriel's default.
+[appearance.blur]
+radius = 3
+
+# The same blue accent as the niri focus ring.
+[colors.border]
+focused = "#89b4fab3"
+unfocused = "#ffffff14"
+
+# The top-left hot corner opens the overview after a short delay.
+[hot_corners.top_left]
+enabled = true
+delay_ms = 500
+action = "overview-open"

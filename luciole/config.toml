@@ -1,0 +1,14 @@
+# Luciole config, deployed by fedora-umbriel-setup.sh to
+# ~/.config/luciole/config.toml.
+#
+# Settings changed in Luciole's own settings window are saved separately,
+# in ~/.config/luciole/settings.toml, and take precedence over this file.
+# Check edits with: luciole config validate ~/.config/luciole/config.toml
+#
+# Reference: https://docs.noctalia.dev/luciole/configuration/
+
+schema_version = 1
+
+[browser]
+# "Open terminal here" and terminal actions use Alacritty.
+terminal_command = "alacritty"
