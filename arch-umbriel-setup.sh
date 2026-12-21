@@ -2,9 +2,19 @@
 set -Eeuo pipefail
 
 CONFIG_REPO_URL="${CONFIG_REPO_URL:-https://github.com/socawi-ai/linux-umbriel}"
-# A local checkout to deploy instead of cloning CONFIG_REPO_URL.
+# A local checkout to deploy instead of cloning CONFIG_REPO_URL. Run from a
+# clone of this repo, that clone is used as it is (update it with git pull);
+# the script on its own clones the repo to CONFIG_REPO_DIR.
 CONFIG_SOURCE_DIR_WAS_SET=0
-[[ -n "${CONFIG_SOURCE_DIR:-}" ]] && CONFIG_SOURCE_DIR_WAS_SET=1
+if [[ -n "${CONFIG_SOURCE_DIR:-}" ]]; then
+  CONFIG_SOURCE_DIR_WAS_SET=1
+else
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+  if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/umbriel/config.toml" ]]; then
+    CONFIG_SOURCE_DIR="$SCRIPT_DIR"
+    CONFIG_SOURCE_DIR_WAS_SET=1
+  fi
+fi
 CONFIG_REPO_BRANCH="${CONFIG_REPO_BRANCH:-main}"
 CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/arch-umbriel-setup/linux-umbriel}"
 CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-$CONFIG_REPO_DIR}"
@@ -228,6 +238,9 @@ WALLPAPER_ARCHIVE_NAME="${WALLPAPER_ARCHIVE_NAME:-wallpapers.tar.xz}"
 
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 LOG_FILE="${LOG_FILE:-$HOME/arch-umbriel-setup-$TIMESTAMP.log}"
+# Each run's backups go in a folder named after its start time; only the
+# newest runs' folders are kept.
+BACKUP_RUNS_TO_KEEP="${BACKUP_RUNS_TO_KEEP:-5}"
 USER_BACKUP_ROOT="${USER_BACKUP_ROOT:-$HOME/.local/share/arch-umbriel-setup/backups/$TIMESTAMP}"
 SYSTEM_BACKUP_ROOT="${SYSTEM_BACKUP_ROOT:-/var/backups/arch-umbriel-setup/$TIMESTAMP}"
 
@@ -250,6 +263,7 @@ KERNEL_ENTRIES_STALE=0
 # Every kernel option the boot steps asked for, so they can be carried over
 # to /etc/kernel/cmdline when limine-entry-tool takes over the entries.
 declare -a KERNEL_OPTIONS_WANTED=()
+declare -a AUR_PACKAGES_BUILT=()
 
 # Set by the snapshot, lsfg-vk and Sunshine steps, for the summary.
 SNAPSHOTS_ENABLED=0
@@ -935,12 +949,15 @@ ensure_paru() {
 # show the build files; PARU_REVIEW=1 shows them (and asks).
 aur_install() {
   ensure_paru
-  local args=(-S --needed)
+  # --removemake: build-only packages (lsfg-vk's cmake, ...) are removed
+  # again afterwards; paru keeps them by default.
+  local args=(-S --needed --removemake)
   if [[ "$ASSUME_YES" == "1" ]]; then
     args+=(--noconfirm)
     [[ "$PARU_REVIEW" == "1" ]] || args+=(--skipreview)
   fi
-  paru "${args[@]}" "$@"
+  paru "${args[@]}" "$@" || return 1
+  AUR_PACKAGES_BUILT+=("$@")
 }
 
 aur_install_optional() {
@@ -957,9 +974,6 @@ install_base_packages() {
     git
     git-lfs
     github-cli
-    curl
-    tar
-    xz
     pciutils
     greetd
     alacritty
@@ -978,7 +992,6 @@ install_base_packages() {
     # The fallback portal for what xdg-desktop-portal-umbriel doesn't do
     # (settings such as dark mode, and the file chooser without Luciole).
     xdg-desktop-portal-gtk
-    dbus
     dconf
     libsecret
     # Includes pam_gnome_keyring.so, which unlocks the login keyring with
@@ -990,11 +1003,7 @@ install_base_packages() {
     gvfs-smb
     gvfs-mtp
     gvfs-afc
-    gtk3
-    gtk4
-    qt5-wayland
     qt6-wayland
-    qt6-declarative
     pipewire
     wireplumber
     pipewire-pulse
@@ -1014,6 +1023,9 @@ install_base_packages() {
     # Luciole's video thumbnails.
     ffmpeg
     libnewt
+    # paccache.timer: keeps the newest 3 versions of each package in pacman's
+    # cache instead of every one ever downloaded.
+    pacman-contrib
   )
 
   if [[ -n "$EXTRA_PACMAN_PACKAGES" ]]; then
@@ -1029,7 +1041,7 @@ install_base_packages() {
   # Arch doesn't enable services on install. (bluetooth.service only starts
   # on a machine with Bluetooth.)
   local service
-  for service in avahi-daemon.service bluetooth.service power-profiles-daemon.service; do
+  for service in avahi-daemon.service bluetooth.service power-profiles-daemon.service paccache.timer; do
     if run_sudo systemctl enable "$service"; then
       record_change "Enabled $service."
     else
@@ -1638,7 +1650,7 @@ install_noctalia_packages() {
 
 clone_or_update_config_repo() {
   if [[ "$CONFIG_SOURCE_DIR_WAS_SET" == "1" ]]; then
-    log "CONFIG_SOURCE_DIR was set explicitly; skipping config repository clone."
+    log "Using the configs in $CONFIG_SOURCE_DIR (no download)."
     return 0
   fi
 
@@ -2417,6 +2429,10 @@ TERMINAL_ARG=\"-e\""
 install_lsfg_vk() {
   local packages=()
   read -r -a packages <<<"$LSFG_VK_PACKAGES"
+  # lsfg-vk always builds its 32-bit layer too, but the PKGBUILD lists the
+  # 32-bit libraries only as lib32-lsfg-vk's runtime dependencies, so the
+  # build fails without them (Steam usually brings them in first).
+  pacman_install --asdeps lib32-gcc-libs lib32-vulkan-icd-loader || { warn "Could not install the 32-bit libraries lsfg-vk builds against (is multilib enabled?)."; return 1; }
   aur_install "${packages[@]}" || { warn "Could not install ${packages[*]} from the AUR."; return 1; }
   if [[ "$INSTALL_VULKAN_TOOLS" == "1" ]]; then
     pacman_install_optional vulkan-tools || true
@@ -2557,6 +2573,46 @@ print_next_steps() {
   fi
 }
 
+# paru keeps each AUR package's sources and built package in its clone cache;
+# it downloads them again for the next update, so they're removed for the
+# packages this run built. (paru then shows a full PKGBUILD for review on
+# the next update instead of a diff.)
+clean_aur_build_cache() {
+  ((${#AUR_PACKAGES_BUILT[@]})) || return 0
+  local clone_dir="${XDG_CACHE_HOME:-$HOME/.cache}/paru/clone" name removed=()
+  for name in "${AUR_PACKAGES_BUILT[@]}"; do
+    # Split packages (lib32-lsfg-vk) live in their base package's folder.
+    name="${name#lib32-}"
+    [[ -n "$name" && "$name" != */* && -d "$clone_dir/$name" ]] || continue
+    rm -rf -- "${clone_dir:?}/$name" && removed+=("$name")
+  done
+  ((${#removed[@]})) && record_change "Removed paru's build files for: ${removed[*]}."
+  return 0
+}
+
+# Deletes all but the newest BACKUP_RUNS_TO_KEEP run folders (named
+# YYYYMMDD-HHMMSS) next to this run's backup folders.
+prune_backup_runs() {
+  [[ "$BACKUP_RUNS_TO_KEEP" =~ ^[1-9][0-9]*$ ]] || return 0
+  local root parent use_sudo runs=() old
+  for root in "$USER_BACKUP_ROOT" "$SYSTEM_BACKUP_ROOT"; do
+    parent="$(dirname "$root")"
+    use_sudo=0; [[ "$root" == "$SYSTEM_BACKUP_ROOT" ]] && use_sudo=1
+    if ((use_sudo)); then
+      run_sudo test -d "$parent" || continue
+      mapfile -t runs < <(run_sudo find "$parent" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' | sort -r)
+    else
+      [[ -d "$parent" ]] || continue
+      mapfile -t runs < <(find "$parent" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' | sort -r)
+    fi
+    ((${#runs[@]} > BACKUP_RUNS_TO_KEEP)) || continue
+    for old in "${runs[@]:BACKUP_RUNS_TO_KEEP}"; do
+      if ((use_sudo)); then run_sudo rm -rf -- "$old"; else rm -rf -- "$old"; fi
+    done
+    record_change "Deleted $((${#runs[@]} - BACKUP_RUNS_TO_KEEP)) old backup folder(s) in $parent (keeping the newest $BACKUP_RUNS_TO_KEEP)."
+  done
+}
+
 print_summary() {
   local item
 
@@ -2599,6 +2655,7 @@ update_configs() {
   install_user_configs
   install_wallpapers
   configure_noctalia_settings
+  prune_backup_runs
 
   section "Summary"
   print_summary
@@ -2659,6 +2716,8 @@ main() {
 
   section "Snapshots, frame generation and streaming"
   install_extras
+  clean_aur_build_cache
+  prune_backup_runs
 
   section "Summary"
   print_summary

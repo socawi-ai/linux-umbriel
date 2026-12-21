@@ -2,9 +2,19 @@
 set -Eeuo pipefail
 
 CONFIG_REPO_URL="${CONFIG_REPO_URL:-https://github.com/socawi-ai/linux-umbriel}"
-# A local checkout to deploy instead of cloning CONFIG_REPO_URL.
+# A local checkout to deploy instead of cloning CONFIG_REPO_URL. Run from a
+# clone of this repo, that clone is used as it is (update it with git pull);
+# the script on its own clones the repo to CONFIG_REPO_DIR.
 CONFIG_SOURCE_DIR_WAS_SET=0
-[[ -n "${CONFIG_SOURCE_DIR:-}" ]] && CONFIG_SOURCE_DIR_WAS_SET=1
+if [[ -n "${CONFIG_SOURCE_DIR:-}" ]]; then
+  CONFIG_SOURCE_DIR_WAS_SET=1
+else
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+  if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/umbriel/config.toml" ]]; then
+    CONFIG_SOURCE_DIR="$SCRIPT_DIR"
+    CONFIG_SOURCE_DIR_WAS_SET=1
+  fi
+fi
 CONFIG_REPO_BRANCH="${CONFIG_REPO_BRANCH:-main}"
 CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/fedora-umbriel-setup/linux-umbriel}"
 CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-$CONFIG_REPO_DIR}"
@@ -1616,7 +1626,7 @@ install_noctalia_packages() {
 
 clone_or_update_config_repo() {
   if [[ "$CONFIG_SOURCE_DIR_WAS_SET" == "1" ]]; then
-    log "CONFIG_SOURCE_DIR was set explicitly; skipping config repository clone."
+    log "Using the configs in $CONFIG_SOURCE_DIR (no download)."
     return 0
   fi
 
