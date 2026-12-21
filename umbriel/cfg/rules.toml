@@ -1,0 +1,140 @@
+# ────────────── Window and layer rules ──────────────
+# https://docs.noctalia.dev/umbriel/window-rules/
+#
+# Rules combine in order and later values win, so the general look comes
+# first and the app rules below override it. Patterns are regular
+# expressions: ^ and $ anchor them, [.] is a literal dot.
+
+# ──────────────────────────────────────────────
+# General appearance
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+corner_radius = 15
+opacity = 0.9
+blur = true
+
+# ──────────────────────────────────────────────
+# Workspaces
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = '^code'
+default_workspace = "Dev"
+default_scrolling_extent = 0.5
+
+[[window_rule]]
+match.app_id = '^me[.]proton[.]Mail$'
+default_workspace = "Web"
+
+# ──────────────────────────────────────────────
+# Steam
+# ──────────────────────────────────────────────
+
+# Normal Steam client. No workspace, so local Steam stays flexible.
+[[window_rule]]
+match.app_id = '^steam$'
+match.title = '^[Ss]team$'
+default_focused = false
+
+# Steam Big Picture, the streaming target.
+[[window_rule]]
+match.app_id = '^steam$'
+match.title = '^Steam Big Picture Mode$'
+default_workspace = "Stream"
+default_fullscreen = true
+default_focused = false
+
+# Steam notifications, in the bottom-right corner above other windows.
+[[window_rule]]
+match.title = '^notificationtoasts_.+_desktop'
+default_position = { x = 10, y = 10, anchor = "bottom_right" }
+default_focused = false
+default_pinned = true
+
+# Steam games. No workspace, so local games aren't forced onto Stream.
+[[window_rule]]
+match.app_id = '^steam_app_\d+$'
+default_fullscreen = true
+
+# ──────────────────────────────────────────────
+# Godot Engine
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = '^Godot$'
+default_workspace = "Dev"
+default_scrolling_extent = 0.5
+opacity = 1.0
+blur = false
+
+[[window_rule]]
+match.app_id = '^Godot$'
+match.title = '^Godot Engine - Project Manager'
+default_floating = true
+
+# ──────────────────────────────────────────────
+# Storyteller Craft App Suite (CADCraft, LightCraft, PhotoCraft, ...)
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = ['^ai[.]storyteller[.]', '^artcraft-launcher$']
+opacity = 1.0
+blur = false
+
+# ──────────────────────────────────────────────
+# Firefox
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = ['^firefox$', '^org[.]mozilla[.]firefox$', '^firefoxdeveloperedition$']
+match.title = '(Library|Downloads|Bibliotek|Hämtningar|Hämtade filer)'
+default_floating = true
+
+[[window_rule]]
+match.title = '^(Picture-in-Picture|Picture in picture|Bild-i-bild)$'
+default_floating = true
+default_maximize = false
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+# ──────────────────────────────────────────────
+# Alacritty
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = '^Alacritty$'
+match.title = '(nmtui|bluetoothctl)'
+default_floating = true
+
+# ──────────────────────────────────────────────
+# Noctalia and Umbriel's own windows (from Umbriel's starting config)
+# ──────────────────────────────────────────────
+
+[[window_rule]]
+match.app_id = '^dev[.]noctalia[.]Noctalia$'
+default_floating = true
+default_floating_size_px = { width = 1020, height = 900 }
+
+[[window_rule]]
+match.app_id = '^dev[.]noctalia[.]UmbrielSharePicker$'
+default_floating = true
+default_floating_size_px = { width = 800, height = 600 }
+
+[[window_rule]]
+match.app_id = '^dev[.]noctalia[.]UmbrielShortcuts$'
+default_floating = true
+default_floating_size_px = { width = 940, height = 640 }
+
+# Blur behind Noctalia's bar, panels, dock, notifications and OSDs.
+[[layer_rule]]
+match.namespace = '^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'
+blur = true
+blur_ignore_alpha = 0.4
+blur_popups = true
+
+# Panels, the dock, notifications and OSDs open over windows, so they blur
+# the live content behind them. The bar and desktop widgets sit on the
+# wallpaper and keep the cached wallpaper blur.
+[[layer_rule]]
+match.namespace = '^noctalia-(notification|dock|panel|attached-panel|osd)$'
+blur_optimized = false

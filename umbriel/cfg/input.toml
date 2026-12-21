@@ -1,0 +1,21 @@
+# ────────────── Input ──────────────
+# https://docs.noctalia.dev/umbriel/input/
+# https://docs.noctalia.dev/umbriel/pointer-and-focus/
+
+[input.keyboard]
+layout = "se"
+numlock_toggle = true
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+
+# Hover to focus a window. Hovering doesn't raise floating windows over
+# others; clicks and keybinds still do.
+[input.focus]
+follows_mouse = "sloppy"
+hover_raises = false
+
+[input.cursor]
+theme = "McMojave-cursors"
+size = 24

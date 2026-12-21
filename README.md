@@ -1,8 +1,13 @@
-# Linux Niri Setup
+# Linux Umbriel Setup
 
-Personal setup for a Niri desktop on Fedora: one installer,
-`fedora-niri-setup.sh`, plus `steam-sunshine-sync.sh` to run once Steam is set
-up.
+Personal setup for an [Umbriel](https://docs.noctalia.dev/umbriel/) desktop
+with Noctalia on Fedora 45 or newer: one installer, `fedora-umbriel-setup.sh`,
+plus `steam-sunshine-sync.sh` to run once Steam is set up.
+
+This project was called linux-niri, with `fedora-niri-setup.sh` as the
+installer, until the desktop moved from Niri + Nautilus to Umbriel +
+Luciole. The old niri config stays in `niri/` for reference, but isn't
+deployed any more.
 
 This is in testing. Read the script before running it, and only run it on a system you
 are prepared to repair.
@@ -14,19 +19,22 @@ Works the same over SSH/bare TTY as in a desktop terminal: download, `chmod +x`,
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/socawi-ai/linux-niri/main/fedora-niri-setup.sh -o fedora-niri-setup.sh
-chmod +x fedora-niri-setup.sh
-./fedora-niri-setup.sh
+curl -fsSL https://raw.githubusercontent.com/socawi-ai/linux-umbriel/main/fedora-umbriel-setup.sh -o fedora-umbriel-setup.sh
+chmod +x fedora-umbriel-setup.sh
+./fedora-umbriel-setup.sh
 ```
 
-`fedora-niri-setup.sh` installs and configures:
+`fedora-umbriel-setup.sh` installs and configures:
 
-- Niri, greetd, Noctalia v5 + Noctalia Greeter
-- Alacritty, Nautilus, Fish, Firefox
+- Umbriel (Noctalia's Wayland compositor) and its portal, greetd, Noctalia
+  v5 + Noctalia Greeter
+- [Luciole](https://docs.noctalia.dev/luciole/), Noctalia's file manager, set
+  as the app for folders and as the file chooser
+- Alacritty, Fish, Firefox
 - PipeWire, pavucontrol, desktop portals, GTK/Qt Wayland support
 - ddcutil, so the brightness keys set the monitors' brightness over DDC/CI
   (turn DDC/CI on in the monitor's on-screen menu)
-- McMojave cursors, Nautilus Open Any Terminal (set to Alacritty)
+- McMojave cursors
 - LACT (`lactd` service), for AMD/Nvidia/Intel GPU control
 - VS Code, Steam (RPM Fusion), gamescope, Plymouth spinner
 - Flatpak + Flathub; Proton Mail, LocalSend, ProtonUp-Qt from Flathub
@@ -44,8 +52,8 @@ It also deploys this repo's configs and wallpapers to `~/.config`,
 Run from a terminal, it first opens a menu that asks for a full install or a config update (see below). For a
 full install you then tick the optional features: Steam, gamescope, LACT, VS Code,
 Flatpak and the Flatpak apps, cursors, the login screen, Plymouth, the
-watchdog fix, rEFInd, lsfg-vk and Sunshine. Niri, Noctalia, the base packages
-and the configs are always installed. A confirmation screen shows what will
+watchdog fix, rEFInd, lsfg-vk and Sunshine. Umbriel, Luciole, Noctalia, the
+base packages and the configs are always installed. A confirmation screen shows what will
 and won't be installed before anything changes; Quit leaves the machine
 untouched.
 
@@ -60,24 +68,53 @@ with `tail -f`). The summary prints on the terminal at the end. Use
 is skipped with `ASSUME_YES=0`, since the script then asks questions on the
 terminal.
 
-Unattended: `env TARGET_USER=your-user ASSUME_YES=1 ./fedora-niri-setup.sh --no-menu`
+Unattended: `env TARGET_USER=your-user ASSUME_YES=1 ./fedora-umbriel-setup.sh --no-menu`
 
 ### Update configs only
 
 Pick "Update configs only" in the menu, or run:
 
 ```bash
-./fedora-niri-setup.sh --configs-only
+./fedora-umbriel-setup.sh --configs-only
 ```
 
-It fetches this repo and replaces the local niri, Alacritty and Noctalia
-configs and the wallpapers with the repo's (the old ones are backed up
-first), then re-applies the Noctalia wallpaper settings. Nothing else:
+It fetches this repo and replaces the local Umbriel, Alacritty and Noctalia
+configs, Luciole's `config.toml` and the wallpapers with the repo's (the old
+ones are backed up first), checks the Umbriel and Luciole configs with their
+own validators, then re-applies the Noctalia wallpaper settings. Settings
+changed in Luciole's own settings window are kept: they're saved separately,
+in `~/.config/luciole/settings.toml`. Nothing else:
 no packages, no system changes, no sudo.
 
 rEFInd, lsfg-vk and Sunshine are set up last. If one of them fails, the
 installer warns and finishes the rest; fix the problem and run it again. The
 summary at the end lists the manual steps each one leaves.
+
+### Umbriel and Luciole
+
+Umbriel, its portal, Luciole and Noctalia Greeter come from the
+[Terra](https://terra.fyralabs.com) repository, which the installer adds.
+Terra also packages much that Fedora and RPM Fusion ship, so the installer
+limits it to those packages (dnf's `includepkgs`, set with
+`dnf config-manager setopt`). Noctalia itself comes from Fedora's own repos.
+Machines set up by an earlier version have `noctalia-git` from a COPR, which
+the installer swaps for Fedora's `noctalia`.
+
+The Umbriel config is in `umbriel/`, split like the niri one: outputs,
+input, layout, workspaces, keybinds and window rules each have a file in
+`umbriel/cfg/`. It follows the niri config: the same monitors, keyboard
+layout, workspaces (Web and Dev on DP-1, Stream on DP-2), keybinds and window
+rules. Two things didn't carry over: niri's custom open/close animation
+shaders (Umbriel uses its own animations), and `Mod+Shift+Comma` and
+`Mod+Ctrl+C`, which have no Umbriel equivalent. `Mod+Shift+Escape` shows
+Umbriel's keybind cheatsheet. Check edits with `umbriel config validate`.
+
+Niri and Nautilus aren't removed from a machine that has them. The login
+screen starts Umbriel by default, and niri stays in its session list.
+
+Not done yet: `steam-sunshine-sync.sh` still switches workspaces with
+`niri msg`, so its Sunshine apps can't switch workspaces under Umbriel.
+Sunshine itself is set up as before.
 
 ### rEFInd boot menu
 
@@ -130,7 +167,7 @@ logged in to Steam with games installed. Run it then, and again whenever your
 games change:
 
 ```bash
-bash ~/.cache/fedora-niri-setup/linux-niri/steam-sunshine-sync.sh --select
+bash ~/.cache/fedora-umbriel-setup/linux-umbriel/steam-sunshine-sync.sh --select
 ```
 
 `--select` opens the game picker, `--help` shows the rest.
@@ -140,8 +177,12 @@ bash ~/.cache/fedora-niri-setup/linux-niri/steam-sunshine-sync.sh --select
 The installer backs up replaced files before touching them, and writes a
 timestamped log to the user's home directory.
 
-- User files: `~/.local/share/fedora-niri-setup/backups/`
-- System files: `/var/backups/fedora-niri-setup/`
+- User files: `~/.local/share/fedora-umbriel-setup/backups/`
+- System files: `/var/backups/fedora-umbriel-setup/`
+- Machines set up before the rename from linux-niri also have the older
+  backups in `~/.local/share/fedora-niri-setup/backups/` and
+  `/var/backups/fedora-niri-setup/`. `~/.cache/fedora-niri-setup/` (old
+  downloads and builds) isn't used any more and can be deleted.
 - Machines set up with the former `fedora-refind-setup.sh` also have
   `/var/backups/fedora-refind-setup/`
 

@@ -5,7 +5,7 @@ set -Eeuo pipefail
 # apps.json as detached "steam://rungameid/<appid>" launchers, with cover
 # art pulled from Steam's public CDN (no SteamGridDB account needed).
 #
-# Fully standalone -- does not require fedora-niri-setup.sh to have been
+# Fully standalone -- does not require fedora-umbriel-setup.sh to have been
 # run first. Steam and Sunshine are just expected to already be installed
 # by the time this runs.
 #

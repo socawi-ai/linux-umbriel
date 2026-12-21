@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-CONFIG_REPO_URL="${CONFIG_REPO_URL:-https://github.com/socawi-ai/linux-niri}"
+CONFIG_REPO_URL="${CONFIG_REPO_URL:-https://github.com/socawi-ai/linux-umbriel}"
 CONFIG_REPO_DIR_WAS_SET=0
 CONFIG_SOURCE_DIR_WAS_SET=0
 USER_BACKUP_ROOT_WAS_SET=0
@@ -11,14 +11,39 @@ MCMOJAVE_CURSORS_DIR_WAS_SET=0
 [[ -n "${USER_BACKUP_ROOT+x}" ]] && USER_BACKUP_ROOT_WAS_SET=1
 [[ -n "${MCMOJAVE_CURSORS_DIR+x}" ]] && MCMOJAVE_CURSORS_DIR_WAS_SET=1
 CONFIG_REPO_BRANCH="${CONFIG_REPO_BRANCH:-main}"
-CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/fedora-niri-setup/linux-niri}"
+CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/fedora-umbriel-setup/linux-umbriel}"
 CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-}"
 TARGET_USER="${TARGET_USER:-${SUDO_USER:-$USER}}"
 ASSUME_YES="${ASSUME_YES:-1}"
 EXTRA_FEDORA_PACKAGES="${EXTRA_FEDORA_PACKAGES:-}"
 DNF_SKIP_UNAVAILABLE="${DNF_SKIP_UNAVAILABLE:-1}"
+# Fedora 45 is the oldest release this script is meant for: Noctalia comes
+# from Fedora's own repos from 45 on, and Terra builds Umbriel and Luciole
+# for it. SKIP_FEDORA_VERSION_CHECK=1 runs it on an older release anyway.
+MIN_FEDORA_VERSION="${MIN_FEDORA_VERSION:-45}"
+SKIP_FEDORA_VERSION_CHECK="${SKIP_FEDORA_VERSION_CHECK:-0}"
 
-ENABLE_NOCTALIA_COPR="${ENABLE_NOCTALIA_COPR:-1}"
+# Terra (https://terra.fyralabs.com) packages Umbriel, its portal, Luciole and
+# Noctalia Greeter for Fedora. It also packages much else that Fedora and RPM
+# Fusion ship, so only TERRA_PACKAGES may come from it (dnf's includepkgs).
+ENABLE_TERRA_REPO="${ENABLE_TERRA_REPO:-1}"
+TERRA_REPO_URL="${TERRA_REPO_URL:-https://repos.fyralabs.com/terra\$releasever}"
+TERRA_PACKAGES="${TERRA_PACKAGES:-umbriel umbriel-*-completion luciole xdg-desktop-portal-umbriel noctalia-greeter}"
+
+# The desktop: the Umbriel compositor, its portal (screen sharing,
+# screenshots, global shortcuts; it also makes Luciole the file chooser),
+# and the Luciole file manager.
+UMBRIEL_PACKAGES="${UMBRIEL_PACKAGES:-umbriel umbriel-fish-completion xdg-desktop-portal-umbriel}"
+LUCIOLE_PACKAGE="${LUCIOLE_PACKAGE:-luciole}"
+# The session the login screen starts (/usr/share/wayland-sessions/umbriel.desktop).
+DESKTOP_SESSION_NAME="${DESKTOP_SESSION_NAME:-umbriel}"
+# Folders open in this app, and other apps' "show in folder" uses it.
+FILE_MANAGER_DESKTOP_ID="${FILE_MANAGER_DESKTOP_ID:-dev.noctalia.luciole.desktop}"
+
+# Noctalia is in Fedora's own repos from Fedora 45 on. ENABLE_NOCTALIA_COPR=1
+# installs it from NOCTALIA_COPR instead (set NOCTALIA_PACKAGE to match, e.g.
+# noctalia-git).
+ENABLE_NOCTALIA_COPR="${ENABLE_NOCTALIA_COPR:-0}"
 ENABLE_GREETD="${ENABLE_GREETD:-1}"
 ENABLE_FEDORA_THIRD_PARTY_REPOS="${ENABLE_FEDORA_THIRD_PARTY_REPOS:-1}"
 # fedora-third-party enable turns on every bundled third-party repo at once
@@ -38,12 +63,11 @@ PROTONUP_QT_FLATPAK_ID="${PROTONUP_QT_FLATPAK_ID:-net.davidotek.pupgui2}"
 INSTALL_STEAM="${INSTALL_STEAM:-1}"
 # Micro-compositor Valve ships on the Steam Deck; lets Proton games run at a
 # fixed resolution/scale and get their own fullscreen surface instead of
-# fighting niri's own window management. Launch a game via Steam's per-game
+# fighting the compositor's window management. Launch a game via Steam's per-game
 # launch options with: gamescope -- %command%
 INSTALL_GAMESCOPE="${INSTALL_GAMESCOPE:-1}"
 INSTALL_VSCODE="${INSTALL_VSCODE:-1}"
 INSTALL_MCMOJAVE_CURSORS="${INSTALL_MCMOJAVE_CURSORS:-1}"
-INSTALL_NAUTILUS_OPEN_ANY_TERMINAL="${INSTALL_NAUTILUS_OPEN_ANY_TERMINAL:-1}"
 INSTALL_LACT="${INSTALL_LACT:-1}"
 ENABLE_LACT_SERVICE="${ENABLE_LACT_SERVICE:-1}"
 CONFIGURE_PLYMOUTH="${CONFIGURE_PLYMOUTH:-1}"
@@ -125,10 +149,10 @@ LSFG_VK_BUILD_UI="${LSFG_VK_BUILD_UI:-1}"
 INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 
 # Sunshine from LizardByte's COPR. The native package, not the Flatpak:
-# Flatpak's sandbox can't do the KMS capture a bare niri session needs.
+# Flatpak's sandbox can't do the KMS capture Sunshine needs here.
 SUNSHINE_COPR="${SUNSHINE_COPR:-lizardbyte/stable}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
-# The connector Sunshine streams (find names with: niri msg outputs).
+# The connector Sunshine streams (find names with: umbriel outputs).
 SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-2}"
 # Defaults under the target user's home, set in resolve_target_user.
 SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-}"
@@ -136,7 +160,8 @@ SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-}"
 # What the script does:
 #   full    -- the whole setup: packages, apps, boot, configs, greeter, ...
 #   configs -- only fetch this repo and put its configs and wallpapers in
-#              place (niri, Alacritty, Noctalia), replacing the local ones.
+#              place (Umbriel, Luciole, Alacritty, Noctalia), replacing the
+#              local ones.
 #              No sudo, no packages. Same as --configs-only.
 # The setup menu asks, unless SETUP_MODE or --configs-only already says.
 SETUP_MODE="${SETUP_MODE:-}"
@@ -156,7 +181,8 @@ SETUP_MENU="${SETUP_MENU:-1}"
 PROGRESS_UI="${PROGRESS_UI:-1}"
 
 # "tag|variable|label" -- the menu's optional features, in menu order. The
-# core (Niri, Noctalia, base packages, this repo's configs) is always set up.
+# core (Umbriel, Luciole, Noctalia, base packages, this repo's configs) is
+# always set up.
 SETUP_FEATURES=(
   "steam|INSTALL_STEAM|Steam (RPM Fusion)"
   "gamescope|INSTALL_GAMESCOPE|gamescope (Valve's game compositor)"
@@ -167,7 +193,6 @@ SETUP_FEATURES=(
   "localsend|INSTALL_LOCALSEND|LocalSend (Flatpak)"
   "protonupqt|INSTALL_PROTONUP_QT|ProtonUp-Qt (Flatpak)"
   "cursors|INSTALL_MCMOJAVE_CURSORS|McMojave cursors"
-  "nautilusterm|INSTALL_NAUTILUS_OPEN_ANY_TERMINAL|Nautilus: Open in Alacritty"
   "greeter|ENABLE_GREETD|Login screen (greetd + Noctalia Greeter)"
   "plymouth|CONFIGURE_PLYMOUTH|Boot splash and GRUB look (Plymouth)"
   "watchdog|DISABLE_HARDWARE_WATCHDOG|Silence the watchdog shutdown warning"
@@ -197,14 +222,15 @@ helpline=white,black
 roottext=white,black}"
 export NEWT_COLORS
 NOCTALIA_COPR="${NOCTALIA_COPR:-lionheartp/Hyprland}"
-NOCTALIA_PACKAGE="${NOCTALIA_PACKAGE:-noctalia-git}"
+NOCTALIA_PACKAGE="${NOCTALIA_PACKAGE:-noctalia}"
+# Installed from the COPR by earlier versions of this script; replaced by
+# NOCTALIA_PACKAGE, which conflicts with it.
+NOCTALIA_OLD_PACKAGE="${NOCTALIA_OLD_PACKAGE:-noctalia-git}"
 NOCTALIA_GREETER_PACKAGE="${NOCTALIA_GREETER_PACKAGE:-noctalia-greeter}"
-NAUTILUS_OPEN_ANY_TERMINAL_COPR="${NAUTILUS_OPEN_ANY_TERMINAL_COPR:-monkeygold/nautilus-open-any-terminal}"
-NAUTILUS_TERMINAL="${NAUTILUS_TERMINAL:-alacritty}"
 LACT_COPR="${LACT_COPR:-ilyaz/LACT}"
 LACT_PACKAGE="${LACT_PACKAGE:-lact}"
 MCMOJAVE_CURSORS_REPO="${MCMOJAVE_CURSORS_REPO:-https://github.com/vinceliuice/McMojave-cursors}"
-MCMOJAVE_CURSORS_DIR="${MCMOJAVE_CURSORS_DIR:-$HOME/.cache/fedora-niri-setup/McMojave-cursors}"
+MCMOJAVE_CURSORS_DIR="${MCMOJAVE_CURSORS_DIR:-$HOME/.cache/fedora-umbriel-setup/McMojave-cursors}"
 MCMOJAVE_CURSOR_THEME="${MCMOJAVE_CURSOR_THEME:-McMojave-cursors}"
 GRUB_GFXMODE="${GRUB_GFXMODE:-3440x1440,2560x1440,1920x1080,auto}"
 GRUB_TIMEOUT_SECONDS="${GRUB_TIMEOUT_SECONDS:-10}"
@@ -250,9 +276,9 @@ WALLPAPER_SUBDIR="${WALLPAPER_SUBDIR:-wallpapers}"
 WALLPAPER_ARCHIVE_NAME="${WALLPAPER_ARCHIVE_NAME:-wallpapers.tar.xz}"
 
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
-LOG_FILE="${LOG_FILE:-$HOME/fedora-niri-setup-$TIMESTAMP.log}"
-USER_BACKUP_ROOT="${USER_BACKUP_ROOT:-$HOME/.local/share/fedora-niri-setup/backups/$TIMESTAMP}"
-SYSTEM_BACKUP_ROOT="${SYSTEM_BACKUP_ROOT:-/var/backups/fedora-niri-setup/$TIMESTAMP}"
+LOG_FILE="${LOG_FILE:-$HOME/fedora-umbriel-setup-$TIMESTAMP.log}"
+USER_BACKUP_ROOT="${USER_BACKUP_ROOT:-$HOME/.local/share/fedora-umbriel-setup/backups/$TIMESTAMP}"
+SYSTEM_BACKUP_ROOT="${SYSTEM_BACKUP_ROOT:-/var/backups/fedora-umbriel-setup/$TIMESTAMP}"
 
 TARGET_HOME="$HOME"
 DNF_BIN=""
@@ -304,8 +330,8 @@ print_banner() {
   printf '\n'
   printf '%s  ╭──────────────────────────────────────────────────────╮%s\n' "$COLOR_BLUE" "$COLOR_RESET"
   printf '%s  │                                                      │%s\n' "$COLOR_BLUE" "$COLOR_RESET"
-  printf '%s  │  %sFedora Niri Setup%s                                   │%s\n' "$COLOR_BLUE" "$COLOR_BOLD" "$COLOR_BLUE" "$COLOR_RESET"
-  printf '%s  │  %sNiri desktop installer for Fedora Linux%s             │%s\n' "$COLOR_BLUE" "$COLOR_DIM" "$COLOR_BLUE" "$COLOR_RESET"
+  printf '%s  │  %sFedora Umbriel Setup%s                                │%s\n' "$COLOR_BLUE" "$COLOR_BOLD" "$COLOR_BLUE" "$COLOR_RESET"
+  printf '%s  │  %sUmbriel + Noctalia installer for Fedora Linux%s       │%s\n' "$COLOR_BLUE" "$COLOR_DIM" "$COLOR_BLUE" "$COLOR_RESET"
   printf '%s  │                                                      │%s\n' "$COLOR_BLUE" "$COLOR_RESET"
   printf '%s  ╰──────────────────────────────────────────────────────╯%s\n' "$COLOR_BLUE" "$COLOR_RESET"
   printf '\n'
@@ -414,6 +440,13 @@ require_fedora() {
   [[ "$EUID" -ne 0 ]] || die "Run this script as your normal user, not directly as root."
   [[ -f /etc/fedora-release ]] || die "This script is intended for Fedora Linux."
 
+  local fedora_version
+  fedora_version="$(. /etc/os-release && printf '%s' "${VERSION_ID:-0}")"
+  if [[ "$SKIP_FEDORA_VERSION_CHECK" != "1" ]] &&
+    { [[ ! "$fedora_version" =~ ^[0-9]+$ ]] || ((fedora_version < MIN_FEDORA_VERSION)); }; then
+    die "This script needs Fedora $MIN_FEDORA_VERSION or newer (this is Fedora $fedora_version). Upgrade first, or set SKIP_FEDORA_VERSION_CHECK=1 to try anyway."
+  fi
+
   if have_command dnf5; then
     DNF_BIN="dnf5"
   elif have_command dnf; then
@@ -435,11 +468,11 @@ resolve_target_user() {
   [[ -n "$TARGET_HOME" ]] || die "Could not determine home directory for $TARGET_USER."
 
   if [[ "$CONFIG_REPO_DIR_WAS_SET" == "0" ]]; then
-    CONFIG_REPO_DIR="$TARGET_HOME/.cache/fedora-niri-setup/linux-niri"
+    CONFIG_REPO_DIR="$TARGET_HOME/.cache/fedora-umbriel-setup/linux-umbriel"
   fi
 
   if [[ "$USER_BACKUP_ROOT_WAS_SET" == "0" ]]; then
-    USER_BACKUP_ROOT="$TARGET_HOME/.local/share/fedora-niri-setup/backups/$TIMESTAMP"
+    USER_BACKUP_ROOT="$TARGET_HOME/.local/share/fedora-umbriel-setup/backups/$TIMESTAMP"
   fi
 
   if [[ "$CONFIG_SOURCE_DIR_WAS_SET" == "0" ]]; then
@@ -447,11 +480,11 @@ resolve_target_user() {
   fi
 
   if [[ "$MCMOJAVE_CURSORS_DIR_WAS_SET" == "0" ]]; then
-    MCMOJAVE_CURSORS_DIR="$TARGET_HOME/.cache/fedora-niri-setup/McMojave-cursors"
+    MCMOJAVE_CURSORS_DIR="$TARGET_HOME/.cache/fedora-umbriel-setup/McMojave-cursors"
   fi
 
-  REFIND_THEME_DIR="${REFIND_THEME_DIR:-$TARGET_HOME/.cache/fedora-niri-setup/refind-theme}"
-  LSFG_VK_BUILD_DIR="${LSFG_VK_BUILD_DIR:-$TARGET_HOME/.cache/fedora-niri-setup/lsfg-vk}"
+  REFIND_THEME_DIR="${REFIND_THEME_DIR:-$TARGET_HOME/.cache/fedora-umbriel-setup/refind-theme}"
+  LSFG_VK_BUILD_DIR="${LSFG_VK_BUILD_DIR:-$TARGET_HOME/.cache/fedora-umbriel-setup/lsfg-vk}"
   SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-$TARGET_HOME/.config/sunshine}"
 
   log "Target user: $TARGET_USER"
@@ -462,11 +495,11 @@ resolve_target_user() {
 
 usage() {
   cat <<EOF
-Usage: fedora-niri-setup.sh [options]
+Usage: fedora-umbriel-setup.sh [options]
 
-Sets up a Niri desktop on Fedora, or only updates this repo's configs on
-it. Run from a terminal, a menu asks which, and for a full install which
-optional features to set up.
+Sets up an Umbriel + Luciole + Noctalia desktop on Fedora $MIN_FEDORA_VERSION or
+newer, or only updates this repo's configs on it. Run from a terminal, a
+menu asks which, and for a full install which optional features to set up.
 
 Options:
   --configs-only  Only fetch this repo and put its configs and wallpapers
@@ -497,7 +530,7 @@ start_progress() {
   menu_size 3
   fifo="$(mktemp -u)"
   mkfifo "$fifo" || return 0
-  whiptail --title "Fedora Niri Setup" --gauge "Starting..." 12 "$menu_width" 0 \
+  whiptail --title "Fedora Umbriel Setup" --gauge "Starting..." 12 "$menu_width" 0 \
     <"$fifo" >/dev/tty 2>/dev/null &
   PROGRESS_PID=$!
   exec {PROGRESS_FD}>"$fifo"
@@ -638,12 +671,12 @@ choose_mode() {
   local menu_height menu_width menu_list_height
   menu_size 2
 
-  if ! SETUP_MODE="$(whiptail_tty --title "Fedora Niri Setup" \
+  if ! SETUP_MODE="$(whiptail_tty --title "Fedora Umbriel Setup" \
       --ok-button "Next" --cancel-button "Quit" --menu \
       "What do you want to do?" \
       "$menu_height" "$menu_width" "$menu_list_height" \
       full "Full install (packages, apps, boot, configs, ...)" \
-      configs "Update configs only (niri, Alacritty, Noctalia, wallpapers)")"; then
+      configs "Update configs only (Umbriel, Luciole, Alacritty, Noctalia, wallpapers)")"; then
     log "Setup cancelled from the menu; nothing was changed."
     exit 0
   fi
@@ -667,9 +700,9 @@ choose_features() {
       items+=("$tag" "$label" "$([[ "${!var}" == "1" ]] && printf on || printf off)")
     done
 
-    if ! selection="$(whiptail_tty --title "Fedora Niri Setup" --separate-output \
+    if ! selection="$(whiptail_tty --title "Fedora Umbriel Setup" --separate-output \
         --ok-button "Next" --cancel-button "Quit" --checklist \
-        "Niri, Noctalia, the base packages and this repo's configs are always set up. Choose the rest (Space toggles, Enter continues):" \
+        "Umbriel, Luciole, Noctalia, the base packages and this repo's configs are always set up. Choose the rest (Space toggles, Enter continues):" \
         "$height" "$width" "$list_height" "${items[@]}")"; then
       log "Setup cancelled from the menu; nothing was changed."
       exit 0
@@ -690,8 +723,8 @@ choose_features() {
 
     # Comma-separated, so it fits without scrolling: with --scrolltext the
     # focus starts on the text, and Enter wouldn't press "Install".
-    if whiptail_tty --title "Fedora Niri Setup" --yes-button "Install" --no-button "Back" --yesno \
-        "Always: Niri, Noctalia, base packages, this repo's configs.
+    if whiptail_tty --title "Fedora Umbriel Setup" --yes-button "Install" --no-button "Back" --yesno \
+        "Always: Umbriel, Luciole, Noctalia, base packages, this repo's configs.
 
 Install: ${chosen:-nothing optional}.
 
@@ -954,17 +987,14 @@ install_fedora_packages() {
     grubby
     grub2-tools
     plymouth
-    plymouth-plugin-spinner
+    plymouth-theme-spinner
     plymouth-system-theme
-    niri
     greetd
     greetd-selinux
     alacritty
     jetbrains-mono-fonts
     fish
     firefox
-    xwayland-satellite
-    nautilus
     gnome-software
     xdg-user-dirs
     xdg-utils
@@ -975,7 +1005,8 @@ install_fedora_packages() {
     gnome-disk-utility
     gnome-system-monitor
     xdg-desktop-portal
-    xdg-desktop-portal-gnome
+    # The fallback portal for what xdg-desktop-portal-umbriel doesn't do
+    # (settings such as dark mode, and the file chooser without Luciole).
     xdg-desktop-portal-gtk
     dbus
     dconf
@@ -1016,7 +1047,7 @@ install_fedora_packages() {
 
   log "Installing Fedora packages with $DNF_BIN."
   dnf_install_best_effort "${packages[@]}"
-  record_change "Installed or attempted Fedora packages for a basic Niri desktop."
+  record_change "Installed or attempted the base Fedora packages."
 }
 
 enable_fedora_third_party_repos() {
@@ -1253,7 +1284,7 @@ configure_plymouth_and_grub() {
   [[ "$CONFIGURE_PLYMOUTH" == "1" ]] || return 0
 
   log "Installing and configuring Plymouth spinner theme."
-  dnf_install_best_effort plymouth plymouth-plugin-spinner plymouth-system-theme grubby
+  dnf_install_best_effort plymouth plymouth-theme-spinner plymouth-system-theme grubby
 
   if have_command plymouth-set-default-theme; then
     run_sudo plymouth-set-default-theme -R spinner
@@ -1400,36 +1431,31 @@ install_mcmojave_cursors() {
   record_change "Installed McMojave cursor theme to $TARGET_HOME/.local/share/icons/$MCMOJAVE_CURSOR_THEME."
 }
 
-install_nautilus_open_any_terminal() {
-  [[ "$INSTALL_NAUTILUS_OPEN_ANY_TERMINAL" == "1" ]] || {
-    log "Nautilus Open Any Terminal installation is disabled."
-    return 0
-  }
+# Folders open in Luciole, and apps that ask the desktop to show a file
+# (org.freedesktop.FileManager1, e.g. a browser's "Show in folder") get
+# Luciole too. Luciole is already the file chooser under Umbriel:
+# xdg-desktop-portal-umbriel's umbriel-portals.conf prefers it.
+configure_file_manager() {
+  local service_src="/usr/share/dbus-1/services/dev.noctalia.luciole.FileManager1.service"
+  local service_dest="$TARGET_HOME/.local/share/dbus-1/services/org.freedesktop.FileManager1.service"
 
-  if ! enable_copr_repo "$NAUTILUS_OPEN_ANY_TERMINAL_COPR" "Nautilus Open Any Terminal"; then
-    warn "Could not enable Nautilus Open Any Terminal COPR."
-    return 0
-  fi
-
-  if dnf_install_optional nautilus-open-any-terminal; then
-    record_change "Installed Nautilus Open Any Terminal."
+  if have_command xdg-mime; then
+    if run_as_user xdg-mime default "$FILE_MANAGER_DESKTOP_ID" inode/directory; then
+      record_change "Set $FILE_MANAGER_DESKTOP_ID as the app for folders."
+    else
+      warn "Could not set $FILE_MANAGER_DESKTOP_ID as the app for folders."
+    fi
   else
-    return 0
+    warn "xdg-mime was not found; folders may not open in Luciole."
   fi
-}
 
-configure_nautilus_open_any_terminal() {
-  [[ "$INSTALL_NAUTILUS_OPEN_ANY_TERMINAL" == "1" ]] || return 0
-
-  if [[ "$(run_as_user gsettings writable com.github.stunkymonkey.nautilus-open-any-terminal terminal 2>/dev/null)" == "true" ]]; then
-    run_as_user gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal "$NAUTILUS_TERMINAL" || warn "Could not configure Nautilus Open Any Terminal."
-    record_change "Configured Nautilus Open Any Terminal to use $NAUTILUS_TERMINAL."
+  # A user service file of the same bus name wins over the system ones, such
+  # as Nautilus' if it's still installed.
+  if [[ -f "$service_src" ]]; then
+    write_user_file "$service_dest" 0644 <"$service_src"
+    record_change "Made Luciole the file manager other apps use to show files ($service_dest)."
   else
-    warn "Nautilus Open Any Terminal gsettings schema is not available; cannot set terminal to $NAUTILUS_TERMINAL."
-  fi
-
-  if have_command nautilus; then
-    run_as_user nautilus -q >/dev/null 2>&1 || true
+    warn "Luciole's FileManager1 D-Bus service ($service_src) was not found; other apps' \"show in folder\" may not open Luciole."
   fi
 }
 
@@ -1466,16 +1492,66 @@ install_default_apps() {
   install_steam
   install_gamescope
   install_mcmojave_cursors
-  install_nautilus_open_any_terminal
   install_lact
   install_proton_mail
   install_localsend
   install_protonup_qt
 }
 
+# Terra packages Umbriel, Luciole and Noctalia Greeter. Only TERRA_PACKAGES
+# (and Terra's own release packages) may come from it, so it never replaces
+# a Fedora or RPM Fusion package.
+enable_terra_repo() {
+  [[ "$ENABLE_TERRA_REPO" == "1" ]] || {
+    log "Terra repository enablement is disabled; Umbriel, Luciole and Noctalia Greeter must come from another enabled repository."
+    return 0
+  }
+
+  local args=(install)
+  [[ "$ASSUME_YES" == "1" ]] && args+=(-y)
+
+  if package_installed terra-release; then
+    log "Terra repository is already set up."
+  else
+    log "Adding the Terra repository."
+    # --nogpgcheck only for this bootstrap, as Terra's docs do it: it installs
+    # terra-gpg-keys, and every later Terra package is checked against them.
+    run_sudo "$DNF_BIN" "${args[@]}" --nogpgcheck --repofrompath "terra,$TERRA_REPO_URL" \
+      terra-release terra-gpg-keys || die "Could not add the Terra repository from $TERRA_REPO_URL."
+    record_change "Added the Terra repository."
+  fi
+
+  local include="terra-release terra-gpg-keys $TERRA_PACKAGES"
+  if run_sudo "$DNF_BIN" config-manager setopt "terra.includepkgs=$include"; then
+    record_change "Limited Terra to these packages: $include."
+  else
+    warn "Could not limit Terra to the packages this setup needs, so it may offer replacements for Fedora packages."
+  fi
+
+  run_sudo "$DNF_BIN" makecache -y || warn "Refreshing the package metadata after adding Terra failed."
+}
+
+install_desktop_packages() {
+  local packages=()
+  read -r -a packages <<<"$UMBRIEL_PACKAGES"
+  packages+=("$LUCIOLE_PACKAGE")
+
+  log "Installing Umbriel, its portal and Luciole."
+  dnf_install "${packages[@]}"
+
+  # dnf skips unavailable packages, so check what actually arrived.
+  have_command umbriel || die "Umbriel was not installed ('umbriel' isn't in PATH). Check that the Terra repository is enabled and offers it."
+  have_command luciole || die "Luciole was not installed ('luciole' isn't in PATH). Check that the Terra repository is enabled and offers it."
+  if [[ ! -f "/usr/share/wayland-sessions/$DESKTOP_SESSION_NAME.desktop" ]]; then
+    warn "No $DESKTOP_SESSION_NAME.desktop in /usr/share/wayland-sessions, so the login screen may not offer Umbriel."
+  fi
+
+  record_change "Installed Umbriel, xdg-desktop-portal-umbriel and Luciole."
+}
+
 enable_noctalia_copr() {
   [[ "$ENABLE_NOCTALIA_COPR" == "1" ]] || {
-    log "Noctalia COPR enablement is disabled."
+    log "Noctalia COPR is disabled; Noctalia comes from Fedora's repositories."
     return 0
   }
 
@@ -1485,6 +1561,17 @@ enable_noctalia_copr() {
 
 install_noctalia_packages() {
   enable_noctalia_copr
+
+  # Earlier versions of this script installed Noctalia from the COPR as
+  # noctalia-git, which conflicts with Fedora's noctalia.
+  if [[ "$NOCTALIA_OLD_PACKAGE" != "$NOCTALIA_PACKAGE" ]] && package_installed "$NOCTALIA_OLD_PACKAGE"; then
+    log "Replacing $NOCTALIA_OLD_PACKAGE with $NOCTALIA_PACKAGE."
+    local swap_args=(swap)
+    [[ "$ASSUME_YES" == "1" ]] && swap_args+=(-y)
+    run_sudo "$DNF_BIN" "${swap_args[@]}" "$NOCTALIA_OLD_PACKAGE" "$NOCTALIA_PACKAGE" ||
+      die "Could not replace $NOCTALIA_OLD_PACKAGE with $NOCTALIA_PACKAGE."
+    record_change "Replaced $NOCTALIA_OLD_PACKAGE with $NOCTALIA_PACKAGE."
+  fi
 
   # The greeter is only needed for the login screen (ENABLE_GREETD).
   if [[ "$ENABLE_GREETD" != "1" ]]; then
@@ -1525,7 +1612,8 @@ verify_config_source() {
 
   local missing=()
   [[ -d "$CONFIG_SOURCE_DIR/alacritty" ]] || missing+=("alacritty/")
-  [[ -d "$CONFIG_SOURCE_DIR/niri" ]] || missing+=("niri/")
+  [[ -f "$CONFIG_SOURCE_DIR/umbriel/config.toml" ]] || missing+=("umbriel/config.toml")
+  [[ -f "$CONFIG_SOURCE_DIR/luciole/config.toml" ]] || missing+=("luciole/config.toml")
   [[ -f "$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE" ]] || missing+=("noctalia/$NOCTALIA_CONFIG_FILE")
   [[ -d "$CONFIG_SOURCE_DIR/wallpapers" ]] || missing+=("wallpapers/")
 
@@ -1533,14 +1621,46 @@ verify_config_source() {
     die "Config source $CONFIG_SOURCE_DIR is missing required content: ${missing[*]}"
   fi
 
-  log "Verified config source contains alacritty/, niri/, noctalia/$NOCTALIA_CONFIG_FILE, and wallpapers/."
+  log "Verified config source contains alacritty/, umbriel/, luciole/, noctalia/$NOCTALIA_CONFIG_FILE, and wallpapers/."
 }
 
+# The repo's niri/ config is kept for reference but no longer deployed; an
+# existing ~/.config/niri is left alone.
 install_user_configs() {
   log "Installing repo configs and overwriting existing target config directories."
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$TARGET_HOME/.config/alacritty"
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/niri" "$TARGET_HOME/.config/niri"
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$TARGET_HOME/.config/umbriel"
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$TARGET_HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
+
+  # Only Luciole's config.toml: settings changed in Luciole's own settings
+  # window live next to it in settings.toml, and are kept.
+  write_user_file "$TARGET_HOME/.config/luciole/config.toml" 0644 <"$CONFIG_SOURCE_DIR/luciole/config.toml"
+  record_change "Installed luciole config to $TARGET_HOME/.config/luciole/config.toml."
+
+  validate_user_configs
+}
+
+# Checks the deployed configs with the apps' own validators, when they're
+# installed. A problem is a warning: Umbriel keeps its last good config, and
+# both report the exact line.
+validate_user_configs() {
+  local output
+
+  if have_command umbriel; then
+    if output="$(run_as_user umbriel config validate -c "$TARGET_HOME/.config/umbriel/config.toml" 2>&1)"; then
+      log "Umbriel config is valid."
+    else
+      warn "Umbriel reports problems in ~/.config/umbriel: $(tr '\n' ' ' <<<"$output")"
+    fi
+  fi
+
+  if have_command luciole; then
+    if output="$(run_as_user luciole config validate "$TARGET_HOME/.config/luciole/config.toml" 2>&1)"; then
+      log "Luciole config is valid."
+    else
+      warn "Luciole reports problems in ~/.config/luciole/config.toml: $(tr '\n' ' ' <<<"$output")"
+    fi
+  fi
 }
 
 localized_pictures_dir() {
@@ -1627,8 +1747,11 @@ configure_noctalia_settings() {
   local wallpaper_dir
   local wallpaper_path
   local config_file="$TARGET_HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE"
-  local marker_begin="# BEGIN fedora-niri-setup generated wallpaper settings"
-  local marker_end="# END fedora-niri-setup generated wallpaper settings"
+  local marker_begin="# BEGIN fedora-umbriel-setup generated wallpaper settings"
+  local marker_end="# END fedora-umbriel-setup generated wallpaper settings"
+  # The same block, written before the project was renamed from linux-niri.
+  local old_marker_begin="# BEGIN fedora-niri-setup generated wallpaper settings"
+  local old_marker_end="# END fedora-niri-setup generated wallpaper settings"
   local tmp
   local output
   local found_output=0
@@ -1644,9 +1767,10 @@ configure_noctalia_settings() {
   # lines at the end (printed only once something follows them), so the
   # blank line added before the block below doesn't pile up on every re-run.
   tmp="$(mktemp)"
-  awk -v marker_begin="$marker_begin" -v marker_end="$marker_end" '
-    $0 == marker_begin { skipping = 1; next }
-    $0 == marker_end { skipping = 0; next }
+  awk -v marker_begin="$marker_begin" -v marker_end="$marker_end" \
+    -v old_marker_begin="$old_marker_begin" -v old_marker_end="$old_marker_end" '
+    $0 == marker_begin || $0 == old_marker_begin { skipping = 1; next }
+    $0 == marker_end || $0 == old_marker_end { skipping = 0; next }
     skipping { next }
     /^[[:space:]]*$/ { blank++; next }
     { while (blank > 0) { print ""; blank-- } print }
@@ -1694,9 +1818,18 @@ EOF
 }
 
 configure_user_environment() {
-  write_user_file "$TARGET_HOME/.config/environment.d/10-fedora-niri-setup.conf" 0644 <<EOF
-XDG_CURRENT_DESKTOP=niri
-XDG_SESSION_DESKTOP=niri
+  # XDG_CURRENT_DESKTOP and XDG_SESSION_DESKTOP are left to the compositor:
+  # Umbriel sets them, and xdg-desktop-portal picks its portals by them.
+  # Written under the project's old name (linux-niri). Removed so the same
+  # variables aren't set by two files.
+  local old_environment_file="$TARGET_HOME/.config/environment.d/10-fedora-niri-setup.conf"
+  if [[ -f "$old_environment_file" ]]; then
+    backup_user_path "$old_environment_file"
+    run_as_user rm -f -- "$old_environment_file"
+    record_change "Removed $old_environment_file, replaced by 10-fedora-umbriel-setup.conf."
+  fi
+
+  write_user_file "$TARGET_HOME/.config/environment.d/10-fedora-umbriel-setup.conf" 0644 <<EOF
 MOZ_ENABLE_WAYLAND=1
 QT_QPA_PLATFORM=wayland;xcb
 QT_WAYLAND_DISABLE_WINDOWDECORATION=1
@@ -1842,8 +1975,8 @@ configure_noctalia_greeter() {
 
   ensure_greeter_user
 
-  if ! compgen -G "/usr/share/wayland-sessions/*niri*.desktop" >/dev/null; then
-    warn "No Niri session file found in /usr/share/wayland-sessions. Noctalia Greeter may not list Niri."
+  if [[ ! -f "/usr/share/wayland-sessions/$DESKTOP_SESSION_NAME.desktop" ]]; then
+    warn "No $DESKTOP_SESSION_NAME.desktop in /usr/share/wayland-sessions. Noctalia Greeter may not list Umbriel."
   fi
 
   run_sudo install -d -m 0755 /etc/greetd /var/lib/greetd /var/lib/noctalia-greeter /var/log
@@ -1853,7 +1986,7 @@ configure_noctalia_greeter() {
 
   local escaped_command
   local escaped_user
-  escaped_command="$(toml_escape "$NOCTALIA_GREETER_SESSION_BIN -- --session niri")"
+  escaped_command="$(toml_escape "$NOCTALIA_GREETER_SESSION_BIN -- --session $DESKTOP_SESSION_NAME")"
   escaped_user="$(toml_escape "$GREETD_USER")"
 
   write_system_file /etc/greetd/config.toml 0644 <<EOF
@@ -1867,7 +2000,7 @@ EOF
 
   write_system_file /var/lib/noctalia-greeter/greeter.conf 0644 <<EOF
 keyboard_layout="$XKB_LAYOUT"
-default_session="niri"
+default_session="$DESKTOP_SESSION_NAME"
 EOF
   run_sudo chown "$GREETD_USER:$GREETD_USER" /var/lib/noctalia-greeter/greeter.conf
 
@@ -1888,7 +2021,7 @@ EOF
   run_sudo systemctl daemon-reload
   run_sudo systemctl enable greetd.service
   run_sudo systemctl set-default graphical.target
-  record_change "Configured greetd to launch Noctalia Greeter with Niri as the default session."
+  record_change "Configured greetd to launch Noctalia Greeter with $DESKTOP_SESSION_NAME as the default session."
 }
 
 download_as_user() {
@@ -1987,7 +2120,7 @@ install_refind_package() {
     return 0
   fi
 
-  local rpm_path="$TARGET_HOME/.cache/fedora-niri-setup/downloads/refind-${REFIND_VERSION}-1.x86_64.rpm"
+  local rpm_path="$TARGET_HOME/.cache/fedora-umbriel-setup/downloads/refind-${REFIND_VERSION}-1.x86_64.rpm"
   if run_as_user test -f "$rpm_path" && file "$rpm_path" 2>/dev/null | grep -qi 'RPM'; then
     log "Using already-downloaded rEFInd $REFIND_VERSION package."
   else
@@ -2200,7 +2333,7 @@ write_refind_linux_conf() {
   local plain
   plain="$(tr ' ' '\n' <<<"$options" | grep -vxE 'rhgb|quiet|splash' | tr '\n' ' ')"
   write_system_file /boot/refind_linux.conf 0644 <<EOF
-# Generated by fedora-niri-setup.sh from GRUB's default entry (grubby
+# Generated by fedora-umbriel-setup.sh from GRUB's default entry (grubby
 # --info=DEFAULT), and rewritten on every run. Kernel options for rEFInd,
 # which boots the kernels in /boot directly. rEFInd adds initrd= itself.
 "Boot with standard options"  "$options"
@@ -2226,7 +2359,7 @@ install_refind_kernel_icons() {
 
   write_system_file "$REFIND_ICON_HOOK" 0755 <<EOF
 #!/bin/sh
-# Installed by fedora-niri-setup.sh. rEFInd shows a kernel with the icon
+# Installed by fedora-umbriel-setup.sh. rEFInd shows a kernel with the icon
 # named after it (vmlinuz-<version>.png), so give every kernel in /boot the
 # Fedora icon, and drop icons whose kernel is gone. Runs on every
 # kernel-install add/remove; the arguments aren't needed.
@@ -2616,7 +2749,7 @@ main() {
   print_banner
   require_fedora
   setup_menu
-  section "Fedora Niri setup"
+  section "Fedora Umbriel setup"
   log "Mode: $([[ "$SETUP_MODE" == "configs" ]] && printf 'update configs only' || printf 'full install')"
   resolve_target_user
   prepare_runtime
@@ -2638,7 +2771,9 @@ main() {
   configure_plymouth_and_grub
   disable_hardware_watchdog
 
-  section "Noctalia"
+  section "Desktop"
+  enable_terra_repo
+  install_desktop_packages
   install_noctalia_packages
 
   section "Repo configs"
@@ -2651,7 +2786,7 @@ main() {
   install_wallpapers
   configure_noctalia_settings
   configure_gtk_dark_mode
-  configure_nautilus_open_any_terminal
+  configure_file_manager
 
   section "Greeter"
   configure_noctalia_greeter

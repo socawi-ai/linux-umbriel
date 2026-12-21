@@ -1,0 +1,28 @@
+# ────────────── Workspaces ──────────────
+# https://docs.noctalia.dev/umbriel/workspaces-configuration/
+#
+# The same named workspaces as the niri config: Web and Dev on the main
+# monitor, Stream on the streaming output. Steam Big Picture opens on
+# Stream (cfg/rules.toml). Mod+1..9 still switch by position.
+
+[workspaces]
+# Pressing the key of the current workspace goes back to the previous one.
+back_and_forth = true
+
+[[workspace]]
+name = "Web"
+home_output = "DP-1"
+persistent = true
+order = 1
+
+[[workspace]]
+name = "Dev"
+home_output = "DP-1"
+persistent = true
+order = 2
+
+[[workspace]]
+name = "Stream"
+home_output = "DP-2"
+persistent = true
+order = 1

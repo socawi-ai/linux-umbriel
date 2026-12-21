@@ -1,0 +1,16 @@
+# ────────────── Session ──────────────
+# https://docs.noctalia.dev/umbriel/configuration/#general
+
+[general]
+# Noctalia v5. Autostart changes need a new session.
+autostart = ["noctalia"]
+# X11 apps (Steam, games) use Umbriel's built-in Xwayland, which is on by
+# default. xwayland-satellite isn't needed, and Umbriel doesn't support it.
+xwayland_primary_output = "DP-1"
+
+# Umbriel sets XDG_CURRENT_DESKTOP, XDG_SESSION_TYPE and friends itself.
+[environment]
+ELECTRON_OZONE_PLATFORM_HINT = "auto"
+QT_QPA_PLATFORM = "wayland;xcb"
+QT_QPA_PLATFORMTHEME = "gtk3"
+QT_WAYLAND_DISABLE_WINDOWDECORATION = "1"
