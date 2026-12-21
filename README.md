@@ -269,7 +269,8 @@ kernel options: to `/etc/kernel/cmdline` when
 Limine's entries (it is with snapshots on), otherwise to every `cmdline:`
 line in `limine.conf` (backed up first). Then the initramfs is rebuilt. Set
 `LIMINE_CONF_PATH` if `limine.conf` isn't on the ESP at `/boot`, `/efi` or
-`/boot/efi` (archinstall's `EFI/arch-limine/limine.conf` is found).
+`/boot/efi` (archinstall's `EFI/BOOT/` and `EFI/arch-limine/` are searched
+too).
 
 ### Snapshots
 
@@ -293,9 +294,14 @@ Arch install wrote into `limine.conf` before may appear twice; once the new
 ones boot, remove the old ones.
 
 limine-entry-tool only writes `limine.conf` at the root of the EFI
-partition. archinstall puts it in `EFI/arch-limine/` instead, so on an
-archinstall system the snapshot step stops with a warning and changes
-nothing.
+partition, and Limine reads a `limine.conf` next to its own EFI file first.
+archinstall puts the file in `EFI/BOOT/` or `EFI/arch-limine/`, so the
+installer copies it to the root, checks the copy, and renames the old one
+to `limine.conf.pre-umbriel` (it's also in the backup folder). If more than
+one `limine.conf` is on the EFI partition, it stops with a warning instead
+and changes nothing: keep the one you boot with at the root and re-run.
+archinstall's entries are named like `Arch Linux (linux)`, so they're among
+the old ones that appear twice.
 
 ## Boot menu, frame generation and streaming
 

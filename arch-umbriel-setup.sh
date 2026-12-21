@@ -2288,6 +2288,48 @@ move_snapshots_to_own_subvolume() {
 
 # Btrfs snapshots of / in Limine's boot menu. Like the other extras, it
 # warns and returns 1 instead of stopping the script.
+# limine-entry-tool and limine-snapper-sync write only <ESP>/limine.conf, but
+# Limine reads the limine.conf next to its EFI app first; archinstall puts it
+# in EFI/BOOT or EFI/arch-limine. Such a config can be moved to the root when
+# no other limine.conf on the ESP would be found ahead of it.
+limine_conf_movable() {
+  local esp="$1" other
+  if [[ "${LIMINE_CONF,,}" != "${esp,,}"/efi/*/limine.conf ]]; then
+    warn "limine-snapper-sync needs limine.conf at the root of the boot partition ($esp/limine.conf), but it's at $LIMINE_CONF; snapshots were skipped."
+    return 1
+  fi
+  # Limine matches config names case-insensitively, as FAT does.
+  while IFS= read -r other; do
+    [[ "${other,,}" == "${LIMINE_CONF,,}" ]] && continue
+    warn "Limine configs exist at both $LIMINE_CONF and $other. limine-snapper-sync needs a single one at $esp/limine.conf; keep the one you boot with, move it there, and re-run the script. Snapshots were skipped."
+    return 1
+  done < <(run_sudo find "$esp" -maxdepth 3 -type f -iname limine.conf)
+  return 0
+}
+
+# Copies the config to the ESP root, checks the copy, then renames the old
+# one so Limine falls through to the root. Until the rename, Limine still
+# boots from the old one.
+move_limine_conf_to_esp_root() {
+  local esp="$1" target="$1/limine.conf" old="$LIMINE_CONF.pre-umbriel" sums
+  backup_system_path "$LIMINE_CONF"
+  if ! run_sudo cp "$LIMINE_CONF" "$target" ||
+    ! sums="$(run_sudo sha256sum "$LIMINE_CONF" "$target")" ||
+    [[ "$(awk '{print $1}' <<<"$sums" | sort -u | wc -l)" != 1 ]]; then
+    run_sudo rm -f "$target"
+    warn "Could not copy $LIMINE_CONF to $target; snapshots were skipped."
+    return 1
+  fi
+  if ! run_sudo mv "$LIMINE_CONF" "$old"; then
+    run_sudo rm -f "$target"
+    warn "Could not rename $LIMINE_CONF; snapshots were skipped."
+    return 1
+  fi
+  run_sudo sync
+  record_change "Moved Limine's config from $LIMINE_CONF to $target, where limine-snapper-sync manages it (the old file is kept as $old)."
+  LIMINE_CONF="$target"
+}
+
 install_snapshots() {
   if [[ "$(findmnt -no FSTYPE /)" != "btrfs" ]]; then
     warn "/ is not on Btrfs, so snapshots were skipped."
@@ -2307,10 +2349,15 @@ install_snapshots() {
     warn "Limine's limine.conf was not found (set LIMINE_CONF_PATH), so snapshots were skipped."
     return 1
   fi
+  # With sudo: the EFI System Partition is usually mounted root-only, and
+  # findmnt can't resolve a path it can't stat.
   local esp
-  esp="$(findmnt -no TARGET --target "$(dirname "$LIMINE_CONF")")"
-  if [[ "$LIMINE_CONF" != "$esp/limine.conf" ]]; then
-    warn "limine-snapper-sync needs limine.conf at the root of the boot partition ($esp/limine.conf), but it's at $LIMINE_CONF; snapshots were skipped."
+  esp="$(run_sudo findmnt -no TARGET --target "$(dirname "$LIMINE_CONF")" || true)"
+  if [[ -z "$esp" ]]; then
+    warn "Could not find the partition that holds $LIMINE_CONF, so snapshots were skipped."
+    return 1
+  fi
+  if [[ "$LIMINE_CONF" != "$esp/limine.conf" ]] && ! limine_conf_movable "$esp"; then
     return 1
   fi
 
@@ -2321,6 +2368,9 @@ install_snapshots() {
     warn "Could not install $LIMINE_ENTRY_TOOL_PACKAGE and $LIMINE_SNAPPER_SYNC_PACKAGE from the AUR."
     return 1
   }
+  if [[ "$LIMINE_CONF" != "$esp/limine.conf" ]]; then
+    move_limine_conf_to_esp_root "$esp" || return 1
+  fi
   LIMINE_ENTRY_TOOL=1
   ensure_kernel_cmdline_file || return 1
   # The boot steps may have put options into limine.conf, which the entry
