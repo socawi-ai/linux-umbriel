@@ -98,8 +98,10 @@ Optional, ticked by default:
     If archinstall put it in `EFI/BOOT/` or `EFI/arch-limine/`, the
     installer moves it there and keeps the old file as
     `limine.conf.pre-umbriel`.
-  - Your old boot entries stay in the menu next to the new ones. Once the
-    new ones boot, you can delete the old ones from `/boot/limine.conf`.
+  - The kernel entries your Arch install wrote are replaced by the snapshot
+    tool's own (with the Snapshots submenu inside); `limine.conf` is backed
+    up first. Snapshots are set up last, so the install's own package
+    installs aren't snapshotted.
 
 ### Noctalia plugins
 
