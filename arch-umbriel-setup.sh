@@ -2592,7 +2592,7 @@ print_next_steps() {
   if ((${#NOCTALIA_PLUGINS_PENDING[@]})); then
     printf '\n  Noctalia plugins: once logged in, download and enable them with:\n'
     printf '     for p in %s; do noctalia msg plugins enable "$p"; done\n' "${NOCTALIA_PLUGINS_PENDING[*]}"
-    printf '  Add their bar widgets in Noctalia'\''s settings (Bar > Add widget).\n'
+    printf '  Their bar widgets are already placed and appear once enabled.\n'
   fi
 
   if ((SUNSHINE_INSTALLED)); then

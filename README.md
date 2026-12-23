@@ -101,8 +101,9 @@ Optional, ticked by default:
 Umbriel Shaders, Umbriel Scratchpad, Umbriel Keybinds and Umbriel Displays.
 Noctalia downloads a plugin when it's enabled, which needs Noctalia running:
 run from your desktop, the installer does it; after a fresh install, it
-prints the command to run once you're logged in. Then add their bar widgets
-in Noctalia's settings (Bar > Add widget). To change the list, edit
+prints the command to run once you're logged in. The bar shows Umbriel
+Scratchpad on the left and Umbriel Companion and Umbriel Shaders in the
+middle. To change the list, edit
 `[plugins]` in `noctalia/settings.toml`. Settings you change in Noctalia
 are saved to `~/.local/state/noctalia/settings.toml`; copy that file into
 the repo to keep them, since the next config update overwrites it.
@@ -122,7 +123,7 @@ the repo to keep them, since the next config update overwrites it.
 | `Mod+Shift+Arrows` | Focus another monitor |
 | `Mod+1` … `9` / `Mod+Ctrl+1` … `9` | Switch to / move the column to a workspace |
 | `Mod+Tab` | Previous workspace |
-| `Alt+Tab` / `Alt+Shift+Tab` | Switch windows (hold Alt) |
+| `Alt+Tab` / `Alt+Shift+Tab` | Last window / previous window |
 | `Mod+Space` / `Mod+Shift+Space` / `Mod+Ctrl+Space` | Show or hide the scratchpad / send a window to it / put it back |
 | `Mod+R` / `Mod+Minus` / `Mod+Period` | Cycle / shrink / grow the column width |
 | `Mod+F` / `Mod+T` / `Mod+W` | Fullscreen / floating / tabbed column |

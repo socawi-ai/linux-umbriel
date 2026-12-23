@@ -6,13 +6,13 @@ tint_intensity = 0.12999999709427357
 
 [bar.default]
 background_opacity = 0.64999998547136784
-center = [ "clock", "workspaces" ]
+center = [ "clock", "workspaces", "umbriel_companion", "umbriel_shaders" ]
 contact_shadow = true
 end = [ "tray", "notifications", "clipboard", "volume", "session" ]
 margin_edge = 5
 margin_ends = 200
 padding = 30
-start = [ "launcher", "wallpaper", "active_window" ]
+start = [ "launcher", "wallpaper", "umbriel_scratchpad", "active_window" ]
 
 [brightness]
 enable_ddcutil = true
@@ -212,3 +212,12 @@ source = "wallpaper"
     [theme.templates]
     enable_builtin_templates = false
     enable_community_templates = false
+
+[widget.umbriel_companion]
+type = "noctalia/umbriel-companion:bar"
+
+[widget.umbriel_scratchpad]
+type = "samxu29/umbriel-scratchpad:bar"
+
+[widget.umbriel_shaders]
+type = "barrulus/umbriel-shaders:shaders-bar"

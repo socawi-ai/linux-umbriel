@@ -101,10 +101,14 @@
 
 "Mod+Tab" = "workspace-focus-last"
 
-# ─── Window switcher ───
-# Hold Alt and tap Tab to pick a window; it's focused when Alt is released.
-"Alt+Tab" = "window-switcher-hold"
-"Alt+Shift+Tab" = "window-switcher-hold reverse"
+# ─── Window switching ───
+# Alt+Tab flips between the two most recent windows. Umbriel 1.1.0 has no
+# window switcher yet: window-switcher-hold is only in unreleased code, and
+# an unknown action makes Umbriel ignore the whole config. Switch to
+# "window-switcher-hold" / "window-switcher-hold reverse" once a release
+# has it (umbriel msg --help lists the actions of the installed version).
+"Alt+Tab" = "window-focus-last"
+"Alt+Shift+Tab" = "window-focus-previous"
 
 # ─── Scratchpad ───
 # A hidden drawer for windows such as a terminal or music player: send one
