@@ -123,8 +123,8 @@ INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 SUNSHINE_PACKAGE="${SUNSHINE_PACKAGE:-sunshine-bin}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
 # The connector Sunshine streams (find names with: umbriel outputs). Empty
-# leaves output_name in sunshine.conf as it is (Sunshine's own default when
-# unset); the author's desk uses DP-3 (umbriel/machine.example.toml).
+# leaves output_name in sunshine.conf as it is (Sunshine picks a monitor
+# itself when it's unset).
 SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-}"
 # How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
 # guide uses. Empty leaves Sunshine's own choice.
@@ -403,7 +403,7 @@ ask_value() {
 
 require_arch() {
   [[ "$EUID" -ne 0 ]] || die "Run this script as your normal user, not directly as root (makepkg and paru refuse to run as root)."
-  [[ -f /etc/arch-release ]] || die "This script is intended for Arch Linux (use fedora-umbriel-setup.sh on Fedora)."
+  [[ -f /etc/arch-release ]] || die "This script is intended for Arch Linux."
   have_command pacman || die "pacman was not found."
 }
 
@@ -1678,14 +1678,11 @@ verify_config_source() {
   log "Verified config source contains alacritty/, umbriel/, luciole/, noctalia/$NOCTALIA_CONFIG_FILE, and wallpapers/."
 }
 
-# The repo's niri/ config is kept for reference but no longer deployed; an
-# existing ~/.config/niri is left alone.
 install_user_configs() {
   log "Installing repo configs and overwriting existing target config directories."
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$HOME/.config/alacritty"
   deploy_umbriel_config
   use_installed_cursor_theme
-  use_native_proton_mail_bind
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
 
   # Only Luciole's config.toml: settings changed in Luciole's own settings
@@ -1737,15 +1734,6 @@ use_installed_cursor_theme() {
     sed -i "s|^theme = \"$REPO_CURSOR_THEME\"\$|theme = \"$GTK_CURSOR_THEME\"|" "$file"
     record_change "Set the cursor theme in $file to $GTK_CURSOR_THEME."
   done < <(grep -rlFx "theme = \"$REPO_CURSOR_THEME\"" "$HOME/.config/umbriel" 2>/dev/null || true)
-}
-
-# The repo's Umbriel keybinds launch Proton Mail as Fedora's Flatpak. On Arch
-# it comes from the AUR as the proton-mail command, so point the bind there.
-use_native_proton_mail_bind() {
-  local file="$HOME/.config/umbriel/cfg/keybinds.toml"
-  [[ -f "$file" ]] && grep -qF 'spawn flatpak run me.proton.Mail' "$file" || return 0
-  sed -i 's|spawn flatpak run me\.proton\.Mail|spawn proton-mail|' "$file"
-  record_change "Pointed the Proton Mail keybind in $file at proton-mail."
 }
 
 # Checks the deployed configs with the apps' own validators, when they're
@@ -1929,18 +1917,14 @@ EOF
 configure_user_environment() {
   # XDG_CURRENT_DESKTOP and XDG_SESSION_DESKTOP are left to the compositor:
   # Umbriel sets them, and xdg-desktop-portal picks its portals by them.
-  # Written by the Fedora version (or, before that, linux-niri), e.g. in a
-  # home folder carried over: removed so the same variables aren't set by
-  # two files.
-  local old_environment_file
-  for old_environment_file in "$HOME/.config/environment.d/10-fedora-umbriel-setup.conf" \
-    "$HOME/.config/environment.d/10-fedora-niri-setup.conf"; do
-    if [[ -f "$old_environment_file" ]]; then
-      backup_user_path "$old_environment_file"
-      rm -f -- "$old_environment_file"
-      record_change "Removed $old_environment_file, replaced by 10-arch-umbriel-setup.conf."
-    fi
-  done
+  # Written by the Fedora version, e.g. in a home folder carried over:
+  # removed so the same variables aren't set by two files.
+  local old_environment_file="$HOME/.config/environment.d/10-fedora-umbriel-setup.conf"
+  if [[ -f "$old_environment_file" ]]; then
+    backup_user_path "$old_environment_file"
+    rm -f -- "$old_environment_file"
+    record_change "Removed $old_environment_file, replaced by 10-arch-umbriel-setup.conf."
+  fi
 
   write_user_file "$HOME/.config/environment.d/10-arch-umbriel-setup.conf" 0644 <<EOF
 MOZ_ENABLE_WAYLAND=1

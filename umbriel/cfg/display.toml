@@ -3,6 +3,6 @@
 #
 # No monitor is named here, so the config works on any machine: Umbriel turns
 # on every connected monitor in its preferred mode at scale 1, left to right.
-# Settings for this machine's monitors (mode, scale, position, VRR, which one
-# holds the Stream workspace) go in cfg/machine.toml; see machine.example.toml
-# next to config.toml. Names and modes: umbriel outputs
+# Settings for this machine's monitors (mode, scale, position, VRR, the X11
+# primary) go in cfg/machine.toml; see machine.example.toml next to
+# config.toml. Names and modes: umbriel outputs

@@ -5,8 +5,8 @@ set -Eeuo pipefail
 # apps.json as detached "steam://rungameid/<appid>" launchers, with cover
 # art pulled from Steam's public CDN (no SteamGridDB account needed).
 #
-# Fully standalone -- does not require arch-umbriel-setup.sh or
-# fedora-umbriel-setup.sh to have been run first. Steam and Sunshine are
+# Fully standalone -- does not require arch-umbriel-setup.sh to have been
+# run first. Steam and Sunshine are
 # just expected to already be installed by the time this runs.
 #
 # Safe to re-run at any time (e.g. after installing/uninstalling games): it
@@ -25,21 +25,6 @@ SUNSHINE_COVERS_DIR="${SUNSHINE_COVERS_DIR:-$SUNSHINE_CONFIG_DIR/covers}"
 FETCH_COVER_ART="${FETCH_COVER_ART:-1}"
 SELECTION_DIR="${SELECTION_DIR:-$HOME/.config/steam-sunshine-sync}"
 SELECTION_FILE="${SELECTION_FILE:-$SELECTION_DIR/selected-games.txt}"
-
-# Always on: every synced game switches Umbriel to the streaming workspace
-# via prep-cmd when the stream starts, and back to the native workspace when
-# it ends -- so Moonlight always lands on the right screen/workspace
-# regardless of what was focused beforehand. Names are Umbriel workspace
-# names (umbriel/cfg/workspaces.toml), matched case-sensitively, so letters,
-# digits, '-', '_' and '.' only. The NIRI_* names from before the move to
-# Umbriel still work.
-STREAM_WORKSPACE="${STREAM_WORKSPACE:-${NIRI_STREAM_WORKSPACE:-Stream}}"
-NATIVE_WORKSPACE="${NATIVE_WORKSPACE:-${NIRI_NATIVE_WORKSPACE:-Web}}"
-
-# Always on: quits Steam via prep-cmd's undo when the stream ends (nothing
-# runs on start -- Steam is already up, since it owns the game being
-# streamed). Set QUIT_STEAM_ON_STREAM_END=0 to leave Steam running instead.
-QUIT_STEAM_ON_STREAM_END="${QUIT_STEAM_ON_STREAM_END:-1}"
 
 # How a synced game is launched. Empty = auto: native Steam ("steam") if it's
 # installed, otherwise Flatpak Steam (see resolve_steam_launch_command).
@@ -165,8 +150,7 @@ Options:
 
 Config is overridable via environment variables; see the top of this
 script for the full list (SUNSHINE_APPS_JSON, SUNSHINE_COVERS_DIR,
-SELECTION_FILE, STEAM_LAUNCH_COMMAND, STREAM_WORKSPACE, NATIVE_WORKSPACE,
-QUIT_STEAM_ON_STREAM_END, ...).
+SELECTION_FILE, STEAM_LAUNCH_COMMAND, ...).
 EOF
 }
 
@@ -186,30 +170,15 @@ parse_args() {
   done
 }
 
-# Arch (pacman) or Fedora (dnf), whichever this is.
 suggest_install_cmd() {
-  if have_command pacman; then
-    printf 'sudo pacman -S %s' "$1"
-  else
-    printf 'sudo dnf install %s' "$1"
-  fi
+  printf 'sudo pacman -S %s' "$1"
 }
 
-# Maps a generic dependency name to the package that provides it on this
-# distro -- the package name differs from the command for a couple of these.
+# The Arch package that provides a command, where the names differ.
 package_name_for() {
-  local tool="$1"
-  if have_command pacman; then
-    case "$tool" in
-      whiptail) printf 'libnewt' ;;
-      *) printf '%s' "$tool" ;;
-    esac
-    return 0
-  fi
-  case "$tool" in
-    imagemagick) printf 'ImageMagick' ;;
-    whiptail) printf 'newt' ;;
-    *) printf '%s' "$tool" ;;
+  case "$1" in
+    whiptail) printf 'libnewt' ;;
+    *) printf '%s' "$1" ;;
   esac
 }
 
@@ -217,14 +186,11 @@ install_packages() {
   local -a pkgs=("$@")
   ((${#pkgs[@]})) || return 0
 
-  if have_command pacman; then
-    sudo pacman -S --needed --noconfirm "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
-  elif have_command dnf; then
-    sudo dnf install -y "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
-  else
-    warn "Neither pacman nor dnf was found; cannot auto-install: ${pkgs[*]}."
+  if ! have_command pacman; then
+    warn "pacman was not found; cannot auto-install: ${pkgs[*]}."
     return 1
   fi
+  sudo pacman -S --needed --noconfirm "${pkgs[@]}" || { warn "Could not install: ${pkgs[*]}."; return 1; }
 
   record_change "Installed: ${pkgs[*]}."
   return 0
@@ -579,28 +545,6 @@ prune_backups() {
   rm -f -- "${backups[@]:0:${#backups[@]}-keep}"
 }
 
-# The prep-cmd that switches Umbriel to workspace $1.
-#
-# Sunshine runs prep-cmd without a shell, as a systemd user service, so:
-# - it goes through sh -c, in double quotes (Sunshine splits the command
-#   line like a shell would, but doesn't expand anything), with no quotes
-#   inside: hence the restricted workspace names;
-# - Sunshine may not have UMBRIEL_SOCKET, depending on whether it started
-#   before Umbriel published its environment, so it falls back to the newest
-#   umbriel-*.sock in the runtime directory (an empty value means "look in
-#   the default place" to umbriel);
-# - it never fails: a failing "do" command makes Sunshine refuse the stream,
-#   and a wrong workspace beats no stream. umbriel's error still lands in
-#   Sunshine's log.
-umbriel_workspace_command() {
-  local workspace="$1"
-  [[ "$workspace" =~ ^[A-Za-z0-9._-]+$ ]] ||
-    die "Workspace name '$workspace' can't be used in Sunshine's command line: use letters, digits, '-', '_' and '.' only."
-
-  # shellcheck disable=SC2016 # Expanded by sh at stream time, not here.
-  printf 'sh -c "test -S ${UMBRIEL_SOCKET:-/nonexistent} || UMBRIEL_SOCKET=$(ls -t ${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/umbriel-*.sock 2>/dev/null | head -n 1); export UMBRIEL_SOCKET; umbriel msg workspace-switch %s || true"' "$workspace"
-}
-
 sync_apps_json() {
   mkdir -p "$SUNSHINE_CONFIG_DIR"
 
@@ -634,23 +578,8 @@ sync_apps_json() {
       --arg appid "$appid" \
       --arg launch "$STEAM_LAUNCH_COMMAND" \
       --arg image "$image" \
-      --arg switch_to_stream "$(umbriel_workspace_command "$STREAM_WORKSPACE")" \
-      --arg switch_to_native "$(umbriel_workspace_command "$NATIVE_WORKSPACE")" \
-      --argjson quit_steam "$([[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]] && printf true || printf false)" \
       '{name: $name, detached: [$launch + " steam://rungameid/" + $appid]}
-       + (if $image != "" then {"image-path": $image} else {} end)
-       + {"prep-cmd": (
-           [{
-             "do": $switch_to_stream,
-             "undo": $switch_to_native
-           }]
-           + (if $quit_steam then
-               [{
-                 "do": "",
-                 "undo": "sh -c \"steam -shutdown 2>/dev/null || flatpak kill com.valvesoftware.Steam 2>/dev/null || true\""
-               }]
-             else [] end)
-         )}')")
+       + (if $image != "" then {"image-path": $image} else {} end)')")
   done
 
   local new_apps='[]'
@@ -660,10 +589,6 @@ sync_apps_json() {
 
   if [[ "$DRY_RUN" == "1" ]]; then
     log "Dry run: would sync $(jq 'length' <<<"$new_apps") game(s) into $SUNSHINE_APPS_JSON (nothing written)."
-    log "Dry run: each would switch Umbriel to the '$STREAM_WORKSPACE' workspace while streaming, and back to '$NATIVE_WORKSPACE' afterwards."
-    if [[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]]; then
-      log "Dry run: each would quit Steam when the stream ends."
-    fi
     return 0
   fi
 
@@ -683,11 +608,6 @@ sync_apps_json() {
   printf '%s\n' "$merged" | jq '.' > "$SUNSHINE_APPS_JSON.tmp"
   mv "$SUNSHINE_APPS_JSON.tmp" "$SUNSHINE_APPS_JSON"
   record_change "Synced $(jq 'length' <<<"$new_apps") Steam game(s) into $SUNSHINE_APPS_JSON."
-  record_change "Every synced game will switch Umbriel to the '$STREAM_WORKSPACE' workspace while streaming, and back to '$NATIVE_WORKSPACE' when the stream ends."
-
-  if [[ "$QUIT_STEAM_ON_STREAM_END" == "1" ]]; then
-    record_change "Every synced game will quit Steam when the stream ends."
-  fi
 
   # Cleans up <appid>.jpg covers cached by older versions of this script,
   # back when it wrote JPG straight through instead of converting to PNG.
@@ -770,11 +690,6 @@ main() {
     list_selection
     exit 0
   fi
-
-  # Checked here: inside sync_apps_json the commands are built in $(...),
-  # where a bad name couldn't stop the script.
-  umbriel_workspace_command "$STREAM_WORKSPACE" >/dev/null
-  umbriel_workspace_command "$NATIVE_WORKSPACE" >/dev/null
 
   check_dependencies
   resolve_steam_launch_command

@@ -26,7 +26,7 @@ border_width = 2
 [appearance.blur]
 radius = 3
 
-# The same blue accent as the niri focus ring.
+# A blue accent for the focused window.
 [colors.border]
 focused = "#89b4fab3"
 unfocused = "#ffffff14"

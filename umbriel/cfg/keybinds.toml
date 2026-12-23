@@ -3,8 +3,7 @@
 # Actions: umbriel msg --help
 #
 # Defining [keybinds] replaces Umbriel's built-in binds, so every bind is
-# listed here. They follow niri/cfg/keybinds.kdl as closely as Umbriel's
-# actions allow.
+# listed here.
 
 [keybinds]
 
@@ -17,7 +16,7 @@
 "Mod+B" = { action = "spawn firefox", repeat = false }
 "Mod+S" = { action = "spawn steam", repeat = false }
 "Mod+G" = { action = "spawn godot", repeat = false }
-"Mod+P" = { action = "spawn flatpak run me.proton.Mail", repeat = false }
+"Mod+P" = { action = "spawn proton-mail", repeat = false }
 "Mod+E" = { action = "spawn luciole", repeat = false }
 "Mod+Alt+L" = { action = "spawn noctalia msg session lock", repeat = false }
 "Mod+Shift+Q" = { action = "spawn noctalia msg panel-toggle session", repeat = false }
@@ -43,22 +42,14 @@
 "Mod+Q" = { action = "window-close", repeat = false }
 
 "Mod+Left" = "window-focus-left"
-"Mod+H" = "window-focus-left"
 "Mod+Right" = "window-focus-right"
-"Mod+L" = "window-focus-right"
 "Mod+Up" = "window-focus-up"
-"Mod+K" = "window-focus-up"
 "Mod+Down" = "window-focus-down"
-"Mod+J" = "window-focus-down"
 
 "Mod+Ctrl+Left" = "column-move-left"
-"Mod+Ctrl+H" = "column-move-left"
 "Mod+Ctrl+Right" = "column-move-right"
-"Mod+Ctrl+L" = "column-move-right"
 "Mod+Ctrl+Up" = "window-move-up"
-"Mod+Ctrl+K" = "window-move-up"
 "Mod+Ctrl+Down" = "window-move-down"
-"Mod+Ctrl+J" = "window-move-down"
 
 "Mod+Home" = "column-focus-first"
 "Mod+End" = "column-focus-last"
@@ -87,12 +78,7 @@
 "Mod+Ctrl+WheelRight" = "column-move-right"
 "Mod+Ctrl+WheelLeft" = "column-move-left"
 
-"Mod+Shift+WheelDown" = "window-focus-right"
-"Mod+Shift+WheelUp" = "window-focus-left"
-"Mod+Ctrl+Shift+WheelDown" = "column-move-right"
-"Mod+Ctrl+Shift+WheelUp" = "column-move-left"
-
-# By position on the focused monitor, like niri's focus-workspace N.
+# By position on the focused monitor.
 "Mod+1" = "workspace-switch --index 1"
 "Mod+2" = "workspace-switch --index 2"
 "Mod+3" = "workspace-switch --index 3"
@@ -114,6 +100,18 @@
 "Mod+Ctrl+9" = "column-move-to-workspace --index 9"
 
 "Mod+Tab" = "workspace-focus-last"
+
+# ─── Window switcher ───
+# Hold Alt and tap Tab to pick a window; it's focused when Alt is released.
+"Alt+Tab" = "window-switcher-hold"
+"Alt+Shift+Tab" = "window-switcher-hold reverse"
+
+# ─── Scratchpad ───
+# A hidden drawer for windows such as a terminal or music player: send one
+# there, then show or hide it over everything.
+"Mod+Space" = "scratchpad-toggle"
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
 
 # ─── Layout ───
 "Mod+BracketLeft" = "window-consume-or-expel-left"

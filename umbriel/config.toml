@@ -1,6 +1,6 @@
-# Umbriel config, deployed by fedora-umbriel-setup.sh to ~/.config/umbriel.
+# Umbriel config, deployed by arch-umbriel-setup.sh to ~/.config/umbriel.
 #
-# Split like niri/cfg/: each file below holds one part, and the files merge
+# Each file below holds one part, and the files merge
 # in order (tables merge by key, rule lists collect, later scalars win).
 # Most changes apply when a file is saved. Check edits with:
 #   umbriel config validate

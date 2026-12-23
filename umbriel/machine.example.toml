@@ -8,9 +8,9 @@
 # Names and modes: umbriel outputs
 # Options: https://docs.noctalia.dev/umbriel/outputs/
 #
-# This example is the author's desk: a 4K OLED, the old ultrawide to its
-# right, and a 1080p output for Sunshine streaming. Positions are logical
-# (after scaling), so each output starts where the previous one ends.
+# This example is the author's desk: a 4K OLED and the old ultrawide to
+# its right. Positions are logical (after scaling), so each output starts
+# where the previous one ends.
 
 [general]
 # The monitor X11 apps (Steam, games) treat as primary.
@@ -32,12 +32,3 @@ bit_depth = 10
 mode = "3440x1440@143.923"
 scale = 1
 position = [2560, 0]
-
-# 1080p output for Sunshine streaming, right of the ultrawide
-# (2560 + 3440 = 6000). It holds only the Stream workspace; run the
-# installer with SUNSHINE_CAPTURE_OUTPUT=DP-3 so Sunshine streams it.
-[output.DP-3]
-mode = "1920x1080@60"
-scale = 1
-position = [6000, 0]
-workspaces = ["Stream"]

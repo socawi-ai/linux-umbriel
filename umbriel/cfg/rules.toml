@@ -15,33 +15,27 @@ opacity = 0.9
 blur = true
 
 # ──────────────────────────────────────────────
-# Workspaces
+# VS Code
 # ──────────────────────────────────────────────
 
 [[window_rule]]
 match.app_id = '^code'
-default_workspace = "Dev"
 default_scrolling_extent = 0.5
-
-[[window_rule]]
-match.app_id = '^me[.]proton[.]Mail$'
-default_workspace = "Web"
 
 # ──────────────────────────────────────────────
 # Steam
 # ──────────────────────────────────────────────
 
-# Normal Steam client. No workspace, so local Steam stays flexible.
+# Normal Steam client.
 [[window_rule]]
 match.app_id = '^steam$'
 match.title = '^[Ss]team$'
 default_focused = false
 
-# Steam Big Picture, the streaming target.
+# Steam Big Picture.
 [[window_rule]]
 match.app_id = '^steam$'
 match.title = '^Steam Big Picture Mode$'
-default_workspace = "Stream"
 default_fullscreen = true
 default_focused = false
 
@@ -52,7 +46,7 @@ default_position = { x = 10, y = 10, anchor = "bottom_right" }
 default_focused = false
 default_pinned = true
 
-# Steam games. No workspace, so local games aren't forced onto Stream.
+# Steam games.
 [[window_rule]]
 match.app_id = '^steam_app_\d+$'
 default_fullscreen = true
@@ -63,7 +57,6 @@ default_fullscreen = true
 
 [[window_rule]]
 match.app_id = '^Godot$'
-default_workspace = "Dev"
 default_scrolling_extent = 0.5
 opacity = 1.0
 blur = false
