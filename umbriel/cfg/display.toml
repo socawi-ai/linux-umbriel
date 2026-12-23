@@ -1,28 +1,8 @@
 # ────────────── Outputs ──────────────
 # https://docs.noctalia.dev/umbriel/outputs/
-# Names and modes: umbriel outputs
-
-# Main monitor, 4K OLED at 165 Hz. Scale 1.5 gives a 2560x1440 logical
-# desktop. VRR only while a fullscreen window is on the active workspace, so
-# the OLED doesn't flicker on the desktop; 10-bit rendering against banding.
-[output.DP-1]
-mode = "3840x2160@165"
-scale = 1.5
-position = [0, 0]
-focus_at_startup = true
-vrr = "fullscreen"
-bit_depth = 10
-
-# The old 3440x1440 ultrawide, right of DP-1. Positions are logical, so it
-# starts at DP-1's scaled width: 3840 / 1.5 = 2560.
-[output.DP-2]
-mode = "3440x1440@143.923"
-scale = 1
-position = [2560, 0]
-
-# Third output, used for Sunshine streaming, right of the ultrawide
-# (2560 + 3440 = 6000).
-[output.DP-3]
-mode = "1920x1080@60"
-scale = 1
-position = [6000, 0]
+#
+# No monitor is named here, so the config works on any machine: Umbriel turns
+# on every connected monitor in its preferred mode at scale 1, left to right.
+# Settings for this machine's monitors (mode, scale, position, VRR, which one
+# holds the Stream workspace) go in cfg/machine.toml; see machine.example.toml
+# next to config.toml. Names and modes: umbriel outputs

@@ -18,3 +18,8 @@ files = [
     "cfg/keybinds.toml",
     "cfg/rules.toml",
 ]
+
+# This machine's monitors, if the file exists (start from machine.example.toml
+# here). The installers keep it when they deploy the configs again.
+[include.optional]
+files = ["cfg/machine.toml"]

@@ -1,0 +1,43 @@
+# Monitor settings for one machine. Copy this file to cfg/machine.toml
+# (~/.config/umbriel/cfg/machine.toml) and change it to your monitors:
+#   cp ~/.config/umbriel/machine.example.toml ~/.config/umbriel/cfg/machine.toml
+# config.toml includes cfg/machine.toml when it exists, and the installers
+# keep it when they deploy the configs again. Without it, Umbriel turns on
+# every monitor in its preferred mode at scale 1.
+#
+# Names and modes: umbriel outputs
+# Options: https://docs.noctalia.dev/umbriel/outputs/
+#
+# This example is the author's desk: a 4K OLED, the old ultrawide to its
+# right, and a 1080p output for Sunshine streaming. Positions are logical
+# (after scaling), so each output starts where the previous one ends.
+
+[general]
+# The monitor X11 apps (Steam, games) treat as primary.
+xwayland_primary_output = "DP-1"
+
+# Main monitor, 4K OLED at 165 Hz. Scale 1.5 gives a 2560x1440 logical
+# desktop. VRR only while a fullscreen window is on the active workspace, so
+# the OLED doesn't flicker on the desktop; 10-bit rendering against banding.
+[output.DP-1]
+mode = "3840x2160@165"
+scale = 1.5
+position = [0, 0]
+focus_at_startup = true
+vrr = "fullscreen"
+bit_depth = 10
+
+# 3440x1440 ultrawide, right of DP-1 (3840 / 1.5 = 2560).
+[output.DP-2]
+mode = "3440x1440@143.923"
+scale = 1
+position = [2560, 0]
+
+# 1080p output for Sunshine streaming, right of the ultrawide
+# (2560 + 3440 = 6000). It holds only the Stream workspace; run the
+# installer with SUNSHINE_CAPTURE_OUTPUT=DP-3 so Sunshine streams it.
+[output.DP-3]
+mode = "1920x1080@60"
+scale = 1
+position = [6000, 0]
+workspaces = ["Stream"]

@@ -144,15 +144,22 @@ Optional, ticked by default:
 
 ## Adapting it to your machine
 
-- **Monitors:** DP-1 is a 4K OLED at 165 Hz, scale 1.5, with VRR in
-  fullscreen and 10-bit color. DP-2, to its right, is a 3440x1440 ultrawide at
-  144 Hz, and DP-3, right of that, a 1920x1080 output used for streaming.
-  Change `umbriel/cfg/display.toml` and `umbriel/cfg/workspaces.toml`;
+- **Monitors:** the repo names no monitor, so Umbriel turns on every monitor
+  in its preferred mode at scale 1, left to right. That mode is often 60 Hz,
+  so set refresh rate, scale, position and VRR in a file of your own (the
+  installers keep it):
+  ```bash
+  cp ~/.config/umbriel/machine.example.toml ~/.config/umbriel/cfg/machine.toml
+  ```
+  The example is the author's desk: a 4K OLED at 165 Hz (DP-1), an ultrawide
+  (DP-2) and a 1080p streaming output (DP-3) that holds the Stream workspace.
   `umbriel outputs` lists your monitors.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
-- **Sunshine** streams DP-3 (`SUNSHINE_CAPTURE_OUTPUT`). On Fedora, the GRUB
-  and rEFInd resolutions assume the 4K monitor.
+- **Sunshine** streams what it picks itself unless you name a monitor:
+  `SUNSHINE_CAPTURE_OUTPUT=DP-3 ./arch-umbriel-setup.sh`. On Fedora, the GRUB
+  and rEFInd resolutions assume a 4K monitor (`GRUB_GFXMODE`,
+  `REFIND_RESOLUTION_WIDTH`/`HEIGHT`).
 
 ## Sunshine and Steam games
 
@@ -165,7 +172,8 @@ Sunshine:
 ```
 
 Run it again whenever your games change. When a game's stream starts, Umbriel
-switches to the Stream workspace on DP-3. When the stream ends, it switches
+switches to the Stream workspace (on its own output, if `machine.toml`
+puts it on one). When the stream ends, it switches
 back and Steam quits. `--help` lists the options.
 
 ## Upgrading from linux-niri

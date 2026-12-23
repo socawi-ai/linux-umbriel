@@ -154,8 +154,10 @@ INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 # Flatpak's sandbox can't do the KMS capture Sunshine needs here.
 SUNSHINE_COPR="${SUNSHINE_COPR:-lizardbyte/stable}"
 ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
-# The connector Sunshine streams (find names with: umbriel outputs).
-SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-DP-3}"
+# The connector Sunshine streams (find names with: umbriel outputs). Empty
+# leaves output_name in sunshine.conf as it is (Sunshine's own default when
+# unset); the author's desk uses DP-3 (umbriel/machine.example.toml).
+SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-}"
 # How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
 # guide uses. Empty leaves Sunshine's own choice.
 SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"
@@ -1657,7 +1659,7 @@ verify_config_source() {
 install_user_configs() {
   log "Installing repo configs and overwriting existing target config directories."
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$HOME/.config/alacritty"
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$HOME/.config/umbriel"
+  deploy_umbriel_config
   use_installed_cursor_theme
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
 
@@ -1667,6 +1669,23 @@ install_user_configs() {
   record_change "Installed luciole config to $HOME/.config/luciole/config.toml."
 
   validate_user_configs
+}
+
+# Replaces ~/.config/umbriel with the repo's copy, but keeps the machine's
+# monitor settings (cfg/machine.toml), which aren't in the repo.
+deploy_umbriel_config() {
+  local machine_file="$HOME/.config/umbriel/cfg/machine.toml" saved=""
+  if [[ -f "$machine_file" ]]; then
+    saved="$(mktemp)"
+    cp -p "$machine_file" "$saved"
+  fi
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$HOME/.config/umbriel"
+  if [[ -n "$saved" ]]; then
+    mkdir -p "$(dirname "$machine_file")"
+    cp -p "$saved" "$machine_file"
+    rm -f "$saved"
+    log "Kept this machine's monitor settings in $machine_file."
+  fi
 }
 
 cursor_theme_installed() {
@@ -2684,13 +2703,19 @@ install_lsfg_vk() {
   fi
 }
 
-# Sets output_name (and capture, unless SUNSHINE_CAPTURE_METHOD is empty) in
-# sunshine.conf, keeping everything else in it.
+# Sets output_name and capture in sunshine.conf, each unless its setting is
+# empty, keeping everything else in it.
 configure_sunshine_capture_output() {
   local config_file="$SUNSHINE_CONFIG_DIR/sunshine.conf"
-  local -a settings=("output_name = $SUNSHINE_CAPTURE_OUTPUT")
-  [[ -z "$SUNSHINE_CAPTURE_METHOD" ]] || settings+=("capture = $SUNSHINE_CAPTURE_METHOD")
-  local wanted needs_update=0 tmp
+  local -a settings=() keys=()
+  [[ -z "$SUNSHINE_CAPTURE_OUTPUT" ]] || { settings+=("output_name = $SUNSHINE_CAPTURE_OUTPUT"); keys+=(output_name); }
+  [[ -z "$SUNSHINE_CAPTURE_METHOD" ]] || { settings+=("capture = $SUNSHINE_CAPTURE_METHOD"); keys+=(capture); }
+  local wanted needs_update=0 tmp key_pattern
+
+  if ((${#settings[@]} == 0)); then
+    log "Leaving Sunshine's capture settings to Sunshine."
+    return 0
+  fi
 
   for wanted in "${settings[@]}"; do
     [[ -f "$config_file" ]] && grep -qxF -- "$wanted" "$config_file" || needs_update=1
@@ -2702,11 +2727,8 @@ configure_sunshine_capture_output() {
 
   tmp="$(mktemp)"
   if [[ -f "$config_file" ]]; then
-    if [[ -n "$SUNSHINE_CAPTURE_METHOD" ]]; then
-      grep -vE '^[[:space:]]*(output_name|capture)[[:space:]]*=' "$config_file" >"$tmp" || true
-    else
-      grep -vE '^[[:space:]]*output_name[[:space:]]*=' "$config_file" >"$tmp" || true
-    fi
+    key_pattern="$(IFS='|'; printf '%s' "${keys[*]}")"
+    grep -vE "^[[:space:]]*($key_pattern)[[:space:]]*=" "$config_file" >"$tmp" || true
   fi
   printf '%s\n' "${settings[@]}" >>"$tmp"
   write_user_file "$config_file" 0644 <"$tmp"
