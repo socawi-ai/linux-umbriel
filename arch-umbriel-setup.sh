@@ -1029,6 +1029,11 @@ install_base_packages() {
     nss-mdns
     gvfs
     gvfs-smb
+    # Luciole's Network view: servers announced over mDNS/DNS-SD (NAS
+    # boxes, Macs) through Avahi, and WebDAV; glib-networking adds TLS for
+    # davs://. Windows/Samba hosts it finds itself (WS-Discovery).
+    gvfs-dnssd
+    glib-networking
     gvfs-mtp
     gvfs-afc
     qt6-wayland
@@ -1813,6 +1818,23 @@ install_user_configs() {
 
   validate_user_configs
   enable_noctalia_plugins
+  hide_qt_tool_launchers
+}
+
+# ProtonUp-Qt needs qt6-tools, which adds launchers for Qt's developer tools
+# (Assistant, Designer, Linguist, D-Bus Viewer). A hidden entry of the same
+# name in the user's applications folder keeps them out of app launchers;
+# the tools stay installed. An existing file there is the user's and is
+# left alone.
+hide_qt_tool_launchers() {
+  local name file
+  for name in assistant designer linguist qdbusviewer; do
+    [[ -f "/usr/share/applications/$name.desktop" ]] || continue
+    file="$HOME/.local/share/applications/$name.desktop"
+    [[ -e "$file" ]] && continue
+    printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$name" | write_user_file "$file" 0644
+    record_change "Hid the $name launcher (from qt6-tools, which ProtonUp-Qt needs)."
+  done
 }
 
 # The plugin ids in the [plugins] table's enabled list of a Noctalia

@@ -82,8 +82,13 @@ Optional, ticked by default:
 - The system is updated first (`pacman -Syu`). Steam's Vulkan driver is
   picked from your GPU. For NVIDIA, install the kernel module yourself.
 - It adds what a desktop expects: Bluetooth, power profiles, battery info,
-  video thumbnails, and `.local` names on your network.
+  video thumbnails, and `.local` names on your network. Luciole's Network
+  view finds Windows and Samba PCs, and NAS boxes or Macs that announce
+  themselves over mDNS (gvfs-smb, gvfs-dnssd, Avahi).
   Networking is left to your Arch install.
+- ProtonUp-Qt needs Qt's developer tools; their launchers (Qt Designer,
+  Linguist, Assistant, D-Bus Viewer) are hidden. Delete their files in
+  `~/.local/share/applications/` to show them again.
 - Build leftovers are removed, and pacman's cache keeps only the newest 3
   versions of each package (`paccache.timer`).
 - **Snapshots:** snapper takes a snapshot before and after every pacman
