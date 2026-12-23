@@ -60,8 +60,14 @@ INSTALL_GAMESCOPE="${INSTALL_GAMESCOPE:-1}"
 # Microsoft's build, with the official extension marketplace (AUR).
 INSTALL_VSCODE="${INSTALL_VSCODE:-1}"
 VSCODE_PACKAGE="${VSCODE_PACKAGE:-visual-studio-code-bin}"
+# The Godot game engine, opened with Mod+G (official repos).
+INSTALL_GODOT="${INSTALL_GODOT:-1}"
+GODOT_PACKAGE="${GODOT_PACKAGE:-godot}"
 INSTALL_PROTON_MAIL="${INSTALL_PROTON_MAIL:-1}"
 PROTON_MAIL_PACKAGE="${PROTON_MAIL_PACKAGE:-proton-mail-bin}"
+# Proton's official build, repackaged (AUR).
+INSTALL_PROTON_PASS="${INSTALL_PROTON_PASS:-1}"
+PROTON_PASS_PACKAGE="${PROTON_PASS_PACKAGE:-proton-pass-bin}"
 INSTALL_LOCALSEND="${INSTALL_LOCALSEND:-1}"
 LOCALSEND_PACKAGE="${LOCALSEND_PACKAGE:-localsend-bin}"
 INSTALL_PROTONUP_QT="${INSTALL_PROTONUP_QT:-1}"
@@ -161,7 +167,9 @@ SETUP_FEATURES=(
   "gamescope|INSTALL_GAMESCOPE|gamescope (Valve's game compositor)"
   "lact|INSTALL_LACT|LACT (GPU control, lactd service)"
   "vscode|INSTALL_VSCODE|Visual Studio Code (AUR)"
+  "godot|INSTALL_GODOT|Godot game engine"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
+  "protonpass|INSTALL_PROTON_PASS|Proton Pass (AUR)"
   "localsend|INSTALL_LOCALSEND|LocalSend (AUR)"
   "protonupqt|INSTALL_PROTONUP_QT|ProtonUp-Qt (AUR)"
   "cursors|INSTALL_MCMOJAVE_CURSORS|McMojave cursors (AUR)"
@@ -1125,6 +1133,30 @@ install_proton_mail() {
   fi
 }
 
+install_godot() {
+  [[ "$INSTALL_GODOT" == "1" ]] || {
+    log "Godot installation is disabled."
+    return 0
+  }
+
+  log "Installing Godot ($GODOT_PACKAGE)."
+  if pacman_install_optional "$GODOT_PACKAGE"; then
+    record_change "Installed Godot ($GODOT_PACKAGE)."
+  fi
+}
+
+install_proton_pass() {
+  [[ "$INSTALL_PROTON_PASS" == "1" ]] || {
+    log "Proton Pass installation is disabled."
+    return 0
+  }
+
+  log "Installing Proton Pass ($PROTON_PASS_PACKAGE) from the AUR."
+  if aur_install_optional "$PROTON_PASS_PACKAGE"; then
+    record_change "Installed Proton Pass ($PROTON_PASS_PACKAGE)."
+  fi
+}
+
 install_localsend() {
   [[ "$INSTALL_LOCALSEND" == "1" ]] || {
     log "LocalSend installation is disabled."
@@ -1604,8 +1636,10 @@ install_default_apps() {
   install_gamescope
   install_lact
   install_vscode
+  install_godot
   install_mcmojave_cursors
   install_proton_mail
+  install_proton_pass
   install_localsend
   install_protonup_qt
   install_extra_aur_packages

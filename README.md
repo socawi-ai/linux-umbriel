@@ -63,7 +63,8 @@ configs and wallpapers.
 Optional, ticked by default:
 
 - Steam, gamescope, LACT
-- VS Code, Proton Mail, LocalSend, ProtonUp-Qt (AUR)
+- Godot
+- VS Code, Proton Mail, Proton Pass, LocalSend, ProtonUp-Qt (AUR)
 - McMojave cursors
 - Login screen (greetd + Noctalia Greeter)
 - Plymouth boot splash, watchdog warning fix
