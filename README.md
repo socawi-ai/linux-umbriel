@@ -102,6 +102,8 @@ Optional, ticked by default:
     tool's own (with the Snapshots submenu inside); `limine.conf` is backed
     up first. Snapshots are set up last, so the install's own package
     installs aren't snapshotted.
+  - Limine boots the last entry you booted (`remember_last_entry`), and
+    the kernel by default, instead of waiting in the menu.
 
 ### Noctalia plugins
 
