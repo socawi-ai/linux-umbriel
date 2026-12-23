@@ -4,6 +4,8 @@
 [general]
 # Noctalia v5. Autostart changes need a new session.
 autostart = ["noctalia"]
+# Don't open the keybind cheatsheet at login (Mod+Shift+Escape shows it).
+show_cheatsheet = false
 # X11 apps (Steam, games) use Umbriel's built-in Xwayland, which is on by
 # default. xwayland-satellite isn't needed, and Umbriel doesn't support it.
 # The X11 primary monitor (xwayland_primary_output) is set in cfg/machine.toml.
