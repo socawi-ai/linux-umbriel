@@ -50,7 +50,7 @@ in the folder you run it from, so your own edits there are deployed too.
 | `umbriel/` | `~/.config/umbriel` |
 | `luciole/config.toml` | `~/.config/luciole/config.toml` |
 | `alacritty/` | `~/.config/alacritty` |
-| `noctalia/` | `~/.local/state/noctalia` |
+| `noctalia/settings.toml` | `~/.local/state/noctalia/settings.toml` |
 | `wallpapers/wallpapers.tar.xz` | `~/Pictures/wallpapers` |
 
 ## What it installs
@@ -93,6 +93,19 @@ Optional, ticked by default:
     `limine.conf.pre-umbriel`.
   - Your old boot entries stay in the menu next to the new ones. Once the
     new ones boot, you can delete the old ones from `/boot/limine.conf`.
+
+### Noctalia plugins
+
+`noctalia/settings.toml` enables these Umbriel plugins:
+[Umbriel Companion](https://github.com/noctalia-dev/official-plugins/tree/main/umbriel-companion),
+Umbriel Shaders, Umbriel Scratchpad, Umbriel Keybinds and Umbriel Displays.
+Noctalia downloads a plugin when it's enabled, which needs Noctalia running:
+run from your desktop, the installer does it; after a fresh install, it
+prints the command to run once you're logged in. Then add their bar widgets
+in Noctalia's settings (Bar > Add widget). To change the list, edit
+`[plugins]` in `noctalia/settings.toml`. Settings you change in Noctalia
+are saved to `~/.local/state/noctalia/settings.toml`; copy that file into
+the repo to keep them, since the next config update overwrites it.
 
 ## Keybinds
 

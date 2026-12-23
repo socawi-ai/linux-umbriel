@@ -145,6 +145,15 @@ background_opacity = 0.48999998904764652
 [osd]
 background_opacity = 0.4999999888241291
 
+[plugins]
+enabled = [
+    "noctalia/umbriel-companion",
+    "barrulus/umbriel-shaders",
+    "samxu29/umbriel-scratchpad",
+    "soul/umbriel-keybinds",
+    "prponkshe/umbriel-displays"
+]
+
 [shell]
 panel_anchor_bar = "default"
 polkit_agent = true

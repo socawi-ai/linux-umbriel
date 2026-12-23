@@ -266,6 +266,8 @@ KERNEL_ENTRIES_STALE=0
 # to /etc/kernel/cmdline when limine-entry-tool takes over the entries.
 declare -a KERNEL_OPTIONS_WANTED=()
 declare -a AUR_PACKAGES_BUILT=()
+# Noctalia plugins that couldn't be enabled now (Noctalia wasn't running).
+declare -a NOCTALIA_PLUGINS_PENDING=()
 
 # Set by the snapshot, lsfg-vk and Sunshine steps, for the summary.
 SNAPSHOTS_ENABLED=0
@@ -1683,7 +1685,10 @@ install_user_configs() {
   replace_user_path_with_dir "$CONFIG_SOURCE_DIR/alacritty" "$HOME/.config/alacritty"
   deploy_umbriel_config
   use_installed_cursor_theme
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/noctalia" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR"
+  # Only settings.toml: the rest of Noctalia's state folder is its own,
+  # such as the downloaded plugins under plugins/.
+  write_user_file "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE" 0644 <"$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE"
+  record_change "Installed Noctalia settings to $HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE."
 
   # Only Luciole's config.toml: settings changed in Luciole's own settings
   # window live next to it in settings.toml, and are kept.
@@ -1691,6 +1696,43 @@ install_user_configs() {
   record_change "Installed luciole config to $HOME/.config/luciole/config.toml."
 
   validate_user_configs
+  enable_noctalia_plugins
+}
+
+# The plugin ids in the [plugins] table's enabled list of a Noctalia
+# settings file, one per line.
+noctalia_plugin_ids() {
+  awk '
+    /^[[:space:]]*\[/ { in_plugins = ($0 ~ /^[[:space:]]*\[plugins\][[:space:]]*$/); grab = 0 }
+    in_plugins && /^[[:space:]]*enabled[[:space:]]*=/ { grab = 1 }
+    grab { print; if (/\]/) grab = 0 }
+  ' "$1" | grep -o '"[^"]*"' | tr -d '"'
+}
+
+# The repo's settings.toml lists the plugins to enable, but Noctalia isn't
+# documented to download a listed plugin by itself, so each one is enabled
+# through Noctalia (which downloads it if needed). That needs Noctalia
+# running, as when the script is run from the desktop; otherwise the
+# command is listed in the next steps.
+enable_noctalia_plugins() {
+  local settings="$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE" id
+  local -a ids=()
+  mapfile -t ids < <(noctalia_plugin_ids "$settings")
+  ((${#ids[@]})) || return 0
+
+  if ! have_command noctalia || ! timeout 10 noctalia msg plugins list >/dev/null 2>&1; then
+    NOCTALIA_PLUGINS_PENDING=("${ids[@]}")
+    log "Noctalia isn't running, so its plugins are enabled after you log in (see the next steps)."
+    return 0
+  fi
+
+  for id in "${ids[@]}"; do
+    if timeout 120 noctalia msg plugins enable "$id" >/dev/null 2>&1; then
+      record_change "Enabled the Noctalia plugin $id."
+    else
+      warn "Could not enable the Noctalia plugin $id (run: noctalia msg plugins enable $id)."
+    fi
+  done
 }
 
 # Replaces ~/.config/umbriel with the repo's copy, but keeps the machine's
@@ -2543,9 +2585,15 @@ install_extras() {
 }
 
 print_next_steps() {
-  ((SNAPSHOTS_ENABLED || LSFG_VK_INSTALLED || SUNSHINE_INSTALLED)) || return 0
+  ((SNAPSHOTS_ENABLED || LSFG_VK_INSTALLED || SUNSHINE_INSTALLED || ${#NOCTALIA_PLUGINS_PENDING[@]})) || return 0
 
   printf '\n  %sNext steps:%s\n' "$COLOR_GREEN" "$COLOR_RESET"
+
+  if ((${#NOCTALIA_PLUGINS_PENDING[@]})); then
+    printf '\n  Noctalia plugins: once logged in, download and enable them with:\n'
+    printf '     for p in %s; do noctalia msg plugins enable "$p"; done\n' "${NOCTALIA_PLUGINS_PENDING[*]}"
+    printf '  Add their bar widgets in Noctalia'\''s settings (Bar > Add widget).\n'
+  fi
 
   if ((SUNSHINE_INSTALLED)); then
     printf '\n  Sunshine:\n'

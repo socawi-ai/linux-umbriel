@@ -71,7 +71,7 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 | `umbriel/` | `~/.config/umbriel` (keeping `cfg/machine.toml`) |
 | `luciole/config.toml` | `~/.config/luciole/config.toml` (only this file: Luciole's GUI saves to `settings.toml` beside it, which is kept) |
 | `alacritty/` | `~/.config/alacritty` |
-| `noctalia/` | `~/.local/state/noctalia` (then the wallpaper block is regenerated) |
+| `noctalia/settings.toml` | `~/.local/state/noctalia/settings.toml` (only this file: the rest of the folder is Noctalia's, e.g. downloaded plugins; then the wallpaper block is regenerated) |
 | `wallpapers/wallpapers.tar.xz` | the XDG Pictures folder, under `wallpapers/` |
 
 `verify_config_source` requires all of them to exist. `validate_user_configs` then runs both apps' validators and warns on problems.
@@ -101,6 +101,10 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 - In `rules.toml`, rules combine in order and later values win, so the general appearance rule (opacity, blur, rounded corners) is first and app-specific rules override it. Patterns are regexes; they're TOML literal strings ('...') so `\d` needs no escaping.
 - Workspaces are Umbriel's dynamic ones, with no named workspaces and no `default_workspace` rules; `workspaces.toml` only sets `back_and_forth`. `Mod+1..9` switch by position (`workspace-switch --index N`). Noctalia's bar labels them by number (its default `label_source = "id"`).
 - Sunshine streams the monitor it picks itself; the installer sets its capture output only when `SUNSHINE_CAPTURE_OUTPUT` names one.
+
+## Noctalia plugins
+
+Umbriel has no plugin system; the Umbriel integrations are Noctalia plugins. The repo's `noctalia/settings.toml` lists them in `[plugins] enabled` (`noctalia/umbriel-companion`, `barrulus/umbriel-shaders` from the official source; `samxu29/umbriel-scratchpad`, `soul/umbriel-keybinds`, `prponkshe/umbriel-displays` from the community source), with default settings. Noctalia's docs don't say a listed plugin is downloaded at startup, only on `noctalia msg plugins enable <id>` (download if needed, then enable), so `enable_noctalia_plugins` runs that for each id `noctalia_plugin_ids` reads from the repo's file, when `noctalia msg plugins list` answers; otherwise the ids go to `NOCTALIA_PLUGINS_PENDING` and `print_next_steps` prints the command. Enabling doesn't place a plugin's bar widget: that's a `[widget.<name>] type = "<author>/<plugin>:<entry>"` table plus the name in a `[bar.default]` lane, not set here. Downloads live in `~/.local/state/noctalia/plugins/` (git sources) and `~/.local/share/noctalia/plugins/` (local), which is why only `settings.toml` is deployed into the state folder.
 
 ## steam-sunshine-sync.sh
 
