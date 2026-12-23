@@ -1873,21 +1873,27 @@ enable_noctalia_plugins() {
   done
 }
 
-# Replaces ~/.config/umbriel with the repo's copy, but keeps the machine's
-# monitor settings (cfg/machine.toml), which aren't in the repo.
+# Replaces ~/.config/umbriel with the repo's copy, but keeps the machine's own
+# files, which aren't in the repo: monitor settings in cfg/machine.toml
+# (written by hand) and outputs.toml (Noctalia's Umbriel Displays plugin), and
+# the Umbriel Shaders plugin's noctalia-shaders.toml with its shader folder.
 deploy_umbriel_config() {
-  local machine_file="$HOME/.config/umbriel/cfg/machine.toml" saved=""
-  if [[ -f "$machine_file" ]]; then
-    saved="$(mktemp)"
-    cp -p "$machine_file" "$saved"
-  fi
-  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$HOME/.config/umbriel"
-  if [[ -n "$saved" ]]; then
-    mkdir -p "$(dirname "$machine_file")"
-    cp -p "$saved" "$machine_file"
-    rm -f "$saved"
-    log "Kept this machine's monitor settings in $machine_file."
-  fi
+  local config_dir="$HOME/.config/umbriel" saved_dir path
+  local -a kept=()
+  saved_dir="$(mktemp -d)"
+  for path in cfg/machine.toml outputs.toml noctalia-shaders.toml noctalia-shaders; do
+    [[ -e "$config_dir/$path" ]] || continue
+    mkdir -p "$(dirname "$saved_dir/$path")"
+    cp -a "$config_dir/$path" "$saved_dir/$path"
+    kept+=("$path")
+  done
+  replace_user_path_with_dir "$CONFIG_SOURCE_DIR/umbriel" "$config_dir"
+  for path in "${kept[@]}"; do
+    mkdir -p "$(dirname "$config_dir/$path")"
+    cp -a "$saved_dir/$path" "$config_dir/$path"
+    log "Kept this machine's $config_dir/$path."
+  done
+  rm -rf -- "$saved_dir"
 }
 
 cursor_theme_installed() {

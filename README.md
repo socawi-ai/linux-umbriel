@@ -109,8 +109,11 @@ Umbriel Shaders, Umbriel Scratchpad, Umbriel Keybinds and Umbriel Displays.
 Noctalia downloads a plugin when it's enabled, which needs Noctalia running:
 run from your desktop, the installer does it; after a fresh install, it
 prints the command to run once you're logged in. The bar shows Umbriel
-Scratchpad on the left and Umbriel Companion and Umbriel Shaders in the
-middle. To change the list, edit
+Scratchpad on the left, Umbriel Companion and Umbriel Shaders in the
+middle, and Umbriel Displays on the right. Shaders you pick are saved to
+`~/.config/umbriel/noctalia-shaders.toml` and the `noctalia-shaders/` folder
+beside it; the config already loads them, and the installer keeps them. To
+change the list of plugins, edit
 `[plugins]` in `noctalia/settings.toml`. Settings you change in Noctalia
 are saved to `~/.local/state/noctalia/settings.toml`; copy that file into
 the repo to keep them, since the next config update overwrites it.
@@ -152,6 +155,13 @@ the repo to keep them, since the next config update overwrites it.
   The example is the author's desk: a 4K OLED at 165 Hz (DP-1) and an
   ultrawide (DP-2) to its right.
   `umbriel outputs` lists your monitors.
+
+  Or use the Umbriel Displays widget in the bar. It saves to
+  `~/.config/umbriel/outputs.toml`, which the installer also keeps. Set each
+  monitor in one of the two files, not both.
+- **Lock screen:** the clock and login box in `noctalia/settings.toml` are
+  placed for a 3440x1440 monitor on DP-1. Move them in Noctalia's settings if
+  yours differs.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
 - **Sunshine** streams the monitor it picks itself unless you name one:

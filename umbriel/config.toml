@@ -19,7 +19,10 @@ files = [
     "cfg/rules.toml",
 ]
 
-# This machine's monitors, if the file exists (start from machine.example.toml
-# here). The installers keep it when they deploy the configs again.
+# This machine's own files, loaded when they exist. The installer keeps them
+# when it deploys the configs again.
+#   noctalia-shaders.toml  shaders, written by Noctalia's Umbriel Shaders plugin
+#   cfg/machine.toml       monitors, by hand (start from machine.example.toml)
+#   outputs.toml           monitors, written by the Umbriel Displays plugin
 [include.optional]
-files = ["cfg/machine.toml"]
+files = ["noctalia-shaders.toml", "cfg/machine.toml", "outputs.toml"]

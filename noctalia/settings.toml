@@ -1,4 +1,4 @@
-config_version = 15
+config_version = 20
 
 [backdrop]
 blur_intensity = 0.039999999105930328
@@ -8,14 +8,20 @@ tint_intensity = 0.12999999709427357
 background_opacity = 0.64999998547136784
 center = [ "clock", "workspaces", "umbriel_companion", "umbriel_shaders" ]
 contact_shadow = true
-end = [ "tray", "notifications", "clipboard", "volume", "session" ]
+end = [ "umbriel_displays", "tray", "notifications", "clipboard", "volume", "session" ]
 margin_edge = 5
 margin_ends = 200
 padding = 30
-start = [ "launcher", "wallpaper", "umbriel_scratchpad", "active_window" ]
+start = [ "launcher", "wallpaper", "active_window", "umbriel_scratchpad" ]
 
 [brightness]
 enable_ddcutil = true
+
+[calendar]
+enabled = true
+
+[control_center.calendar]
+show_week_numbers = true
 
 [desktop_widgets]
 enabled = false
@@ -114,7 +120,7 @@ widget_order = [
 background_opacity = 0.64999998547136784
 concave_edge_corners = false
 enabled = true
-icon_size = 30
+icon_size = 35
 launcher_position = "start"
 magnification_scale = 1.0
 main_axis_padding = 13
@@ -139,6 +145,56 @@ behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
     enabled = true
     timeout = 660.0
 
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-widget-0000000000000001" ]
+
+    [lockscreen_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1720.0
+    cy = 1258.0
+    output = "DP-1"
+    placement_height = 1440.0
+    placement_width = 3440.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-1".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
+
+    [lockscreen_widgets.widget.lockscreen-widget-0000000000000001]
+    box_height = 512.0
+    box_width = 752.0
+    cx = 1720.0
+    cy = 368.0
+    output = "DP-1"
+    placement_height = 1440.0
+    placement_width = 3440.0
+    rotation = 0.0
+    type = "clock"
+
 [notification]
 background_opacity = 0.48999998904764652
 
@@ -158,6 +214,7 @@ enabled = [
 panel_anchor_bar = "default"
 polkit_agent = true
 settings_show_advanced = false
+settings_window_translucent = true
 
     [shell.greeter_sync]
     auto_sync = true
@@ -167,6 +224,9 @@ settings_show_advanced = false
     session_placement = "floating"
     session_position = "center"
     transparency_mode = "glass"
+
+    [shell.screenshot]
+    confirm_region = true
 
     [shell.session]
     show_shortcuts = false
@@ -207,6 +267,7 @@ settings_show_advanced = false
         variant = "destructive"
 
 [theme]
+pure_black_dark = true
 source = "wallpaper"
 
     [theme.templates]
@@ -215,6 +276,9 @@ source = "wallpaper"
 
 [widget.umbriel_companion]
 type = "noctalia/umbriel-companion:bar"
+
+[widget.umbriel_displays]
+type = "prponkshe/umbriel-displays:bar"
 
 [widget.umbriel_scratchpad]
 type = "samxu29/umbriel-scratchpad:bar"

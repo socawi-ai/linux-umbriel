@@ -5,4 +5,5 @@
 # on every connected monitor in its preferred mode at scale 1, left to right.
 # Settings for this machine's monitors (mode, scale, position, VRR, the X11
 # primary) go in cfg/machine.toml; see machine.example.toml next to
-# config.toml. Names and modes: umbriel outputs
+# config.toml. Noctalia's Umbriel Displays plugin saves to outputs.toml instead.
+# Names and modes: umbriel outputs
