@@ -62,7 +62,8 @@ configs and wallpapers.
 
 Optional, ticked by default:
 
-- Steam, gamescope, LACT
+- Steam, gamescope, LACT, GameMode, MangoHud, Heroic Games Launcher (AUR),
+  game controller udev rules (AUR)
 - Godot
 - VS Code, Proton Mail, Proton Pass, LocalSend, ProtonUp-Qt (AUR)
 - McMojave cursors

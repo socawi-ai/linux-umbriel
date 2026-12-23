@@ -77,6 +77,18 @@ MCMOJAVE_CURSORS_PACKAGE="${MCMOJAVE_CURSORS_PACKAGE:-mcmojave-cursors}"
 # The AUR package installs the theme as /usr/share/icons/mcmojave-cursors.
 MCMOJAVE_CURSOR_THEME="${MCMOJAVE_CURSOR_THEME:-mcmojave-cursors}"
 INSTALL_LACT="${INSTALL_LACT:-1}"
+# Feral's GameMode: raises CPU/GPU performance while a game runs (Steam
+# launch option: gamemoderun %command%). Your user joins the gamemode group.
+INSTALL_GAMEMODE="${INSTALL_GAMEMODE:-1}"
+# MangoHud's FPS and load overlay (mangohud %command%), and GOverlay to
+# configure it.
+INSTALL_MANGOHUD="${INSTALL_MANGOHUD:-1}"
+# Heroic Games Launcher: Epic, GOG and Amazon games (AUR).
+INSTALL_HEROIC="${INSTALL_HEROIC:-1}"
+HEROIC_PACKAGE="${HEROIC_PACKAGE:-heroic-games-launcher-bin}"
+# udev rules so game controllers other than Valve's work without root (AUR).
+INSTALL_GAME_DEVICES_UDEV="${INSTALL_GAME_DEVICES_UDEV:-1}"
+GAME_DEVICES_UDEV_PACKAGE="${GAME_DEVICES_UDEV_PACKAGE:-game-devices-udev}"
 ENABLE_LACT_SERVICE="${ENABLE_LACT_SERVICE:-1}"
 DISABLE_CONFLICTING_DISPLAY_MANAGERS="${DISABLE_CONFLICTING_DISPLAY_MANAGERS:-1}"
 
@@ -166,6 +178,10 @@ SETUP_FEATURES=(
   "steam|INSTALL_STEAM|Steam (multilib) and its Vulkan driver"
   "gamescope|INSTALL_GAMESCOPE|gamescope (Valve's game compositor)"
   "lact|INSTALL_LACT|LACT (GPU control, lactd service)"
+  "gamemode|INSTALL_GAMEMODE|GameMode (game performance mode)"
+  "mangohud|INSTALL_MANGOHUD|MangoHud overlay and GOverlay"
+  "heroic|INSTALL_HEROIC|Heroic Games Launcher (AUR)"
+  "controllers|INSTALL_GAME_DEVICES_UDEV|Game controller udev rules (AUR)"
   "vscode|INSTALL_VSCODE|Visual Studio Code (AUR)"
   "godot|INSTALL_GODOT|Godot game engine"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
@@ -1133,6 +1149,68 @@ install_proton_mail() {
   fi
 }
 
+multilib_enabled() {
+  grep -q '^\[multilib\]' /etc/pacman.conf
+}
+
+install_gamemode() {
+  [[ "$INSTALL_GAMEMODE" == "1" ]] || {
+    log "GameMode installation is disabled."
+    return 0
+  }
+
+  local packages=(gamemode)
+  # The 32-bit library is for 32-bit games, which run through Steam.
+  multilib_enabled && packages+=(lib32-gamemode)
+  pacman_install_optional "${packages[@]}" || return 0
+  record_change "Installed GameMode (${packages[*]})."
+
+  if getent group gamemode >/dev/null && ! id -nG "$USER" | tr ' ' '\n' | grep -qx gamemode; then
+    if run_sudo usermod -aG gamemode "$USER"; then
+      record_change "Added $USER to the gamemode group (applies at the next login)."
+    else
+      warn "Could not add $USER to the gamemode group."
+    fi
+  fi
+}
+
+install_mangohud() {
+  [[ "$INSTALL_MANGOHUD" == "1" ]] || {
+    log "MangoHud installation is disabled."
+    return 0
+  }
+
+  local packages=(mangohud goverlay)
+  multilib_enabled && packages+=(lib32-mangohud)
+  if pacman_install_optional "${packages[@]}"; then
+    record_change "Installed MangoHud (${packages[*]})."
+  fi
+}
+
+install_heroic() {
+  [[ "$INSTALL_HEROIC" == "1" ]] || {
+    log "Heroic Games Launcher installation is disabled."
+    return 0
+  }
+
+  log "Installing Heroic Games Launcher ($HEROIC_PACKAGE) from the AUR."
+  if aur_install_optional "$HEROIC_PACKAGE"; then
+    record_change "Installed Heroic Games Launcher ($HEROIC_PACKAGE)."
+  fi
+}
+
+install_game_devices_udev() {
+  [[ "$INSTALL_GAME_DEVICES_UDEV" == "1" ]] || {
+    log "Game controller udev rules installation is disabled."
+    return 0
+  }
+
+  log "Installing game controller udev rules ($GAME_DEVICES_UDEV_PACKAGE) from the AUR."
+  if aur_install_optional "$GAME_DEVICES_UDEV_PACKAGE"; then
+    record_change "Installed game controller udev rules ($GAME_DEVICES_UDEV_PACKAGE); replug controllers to apply them."
+  fi
+}
+
 install_godot() {
   [[ "$INSTALL_GODOT" == "1" ]] || {
     log "Godot installation is disabled."
@@ -1635,6 +1713,10 @@ install_default_apps() {
   install_steam
   install_gamescope
   install_lact
+  install_gamemode
+  install_mangohud
+  install_heroic
+  install_game_devices_udev
   install_vscode
   install_godot
   install_mcmojave_cursors
