@@ -68,6 +68,9 @@ PROTON_MAIL_PACKAGE="${PROTON_MAIL_PACKAGE:-proton-mail-bin}"
 # Proton's official build, repackaged (AUR).
 INSTALL_PROTON_PASS="${INSTALL_PROTON_PASS:-1}"
 PROTON_PASS_PACKAGE="${PROTON_PASS_PACKAGE:-proton-pass-bin}"
+# Anycubic Slicer Next, for Anycubic 3D printers (AUR, prebuilt).
+INSTALL_ANYCUBIC_SLICER="${INSTALL_ANYCUBIC_SLICER:-1}"
+ANYCUBIC_SLICER_PACKAGE="${ANYCUBIC_SLICER_PACKAGE:-anycubicslicernext-bin}"
 INSTALL_LOCALSEND="${INSTALL_LOCALSEND:-1}"
 LOCALSEND_PACKAGE="${LOCALSEND_PACKAGE:-localsend-bin}"
 INSTALL_PROTONUP_QT="${INSTALL_PROTONUP_QT:-1}"
@@ -186,6 +189,7 @@ SETUP_FEATURES=(
   "godot|INSTALL_GODOT|Godot game engine"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
   "protonpass|INSTALL_PROTON_PASS|Proton Pass (AUR)"
+  "anycubic|INSTALL_ANYCUBIC_SLICER|Anycubic Slicer Next (AUR)"
   "localsend|INSTALL_LOCALSEND|LocalSend (AUR)"
   "protonupqt|INSTALL_PROTONUP_QT|ProtonUp-Qt (AUR)"
   "cursors|INSTALL_MCMOJAVE_CURSORS|McMojave cursors (AUR)"
@@ -1228,6 +1232,18 @@ install_godot() {
   fi
 }
 
+install_anycubic_slicer() {
+  [[ "$INSTALL_ANYCUBIC_SLICER" == "1" ]] || {
+    log "Anycubic Slicer installation is disabled."
+    return 0
+  }
+
+  log "Installing Anycubic Slicer Next ($ANYCUBIC_SLICER_PACKAGE) from the AUR."
+  if aur_install_optional "$ANYCUBIC_SLICER_PACKAGE"; then
+    record_change "Installed Anycubic Slicer Next ($ANYCUBIC_SLICER_PACKAGE)."
+  fi
+}
+
 install_proton_pass() {
   [[ "$INSTALL_PROTON_PASS" == "1" ]] || {
     log "Proton Pass installation is disabled."
@@ -1727,6 +1743,7 @@ install_default_apps() {
   install_mcmojave_cursors
   install_proton_mail
   install_proton_pass
+  install_anycubic_slicer
   install_localsend
   install_protonup_qt
   install_extra_aur_packages

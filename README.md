@@ -65,7 +65,8 @@ Optional, ticked by default:
 - Steam, gamescope, LACT, GameMode, MangoHud, Heroic Games Launcher (AUR),
   game controller udev rules (AUR)
 - Godot
-- VS Code, Proton Mail, Proton Pass, LocalSend, ProtonUp-Qt (AUR)
+- VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend,
+  ProtonUp-Qt (AUR)
 - McMojave cursors
 - Login screen (greetd + Noctalia Greeter)
 - Plymouth boot splash, watchdog warning fix
