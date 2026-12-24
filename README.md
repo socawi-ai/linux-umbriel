@@ -71,7 +71,7 @@ Optional, ticked by default:
 - Login screen (greetd + Noctalia Greeter)
 - Plymouth boot splash, watchdog warning fix
 - lsfg-vk frame generation
-- Sunshine game streaming
+- Moonshine game streaming (AUR)
 - Btrfs snapshots in the boot menu
 
 ### Notes
@@ -169,22 +169,25 @@ the repo to keep them, since the next config update overwrites it.
   yours differs.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
-- **Sunshine** streams the monitor it picks itself unless you name one:
-  `SUNSHINE_CAPTURE_OUTPUT=DP-2 ./arch-umbriel-setup.sh`.
 
-## Sunshine and Steam games
+## Game streaming (Moonshine)
 
-After installing, open https://localhost:47990 once to create Sunshine's
-admin login. Then, logged in to Steam with games installed, add them to
-Sunshine:
+[Moonshine](https://github.com/hgaiser/moonshine) streams to
+[Moonlight](https://moonlight-stream.org/) 6.0 or newer. Each stream runs in
+its own headless session (a game or Steam Big Picture), not on your desktop,
+and your Steam games show up by themselves. It needs a GPU with Vulkan video
+encoding (AMD RDNA2 or newer, NVIDIA RTX, Intel Arc).
 
-```bash
-./steam-sunshine-sync.sh --select
-```
+The installer enables it to start at boot (`moonshine@$USER`, with
+lingering) and adds you to the `moonshine` and `input` groups; reboot once
+afterwards. To pair, add the PC in Moonlight and type the PIN it shows on the
+Clients page at http://localhost:47990. Settings are in
+`~/.config/moonshine/config.toml`.
 
-Each game becomes a plain Steam launcher in Sunshine, with its cover art.
-Apps you added to Sunshine yourself are left alone. Run it again whenever your games
-change; `--help` lists the options.
+The control panel has no password, and anyone who can open it can run
+commands as you: keep it to your home network, or use a VPN to play away from
+home. If Sunshine was installed by an older version of this script, its
+service is turned off (same ports); the summary says how to remove it.
 
 ## Backups
 

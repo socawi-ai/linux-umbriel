@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Personal Umbriel + Luciole + Noctalia desktop setup for Arch Linux: one Bash installer (`arch-umbriel-setup.sh`), the dotfiles it deploys (`umbriel/`, `luciole/`, `alacritty/`, `noctalia/`, `wallpapers/`), and `steam-sunshine-sync.sh`, which is run separately once Steam is logged in with games installed. README.md is the user documentation; keep it in step with behavior changes.
+Personal Umbriel + Luciole + Noctalia desktop setup for Arch Linux: one Bash installer (`arch-umbriel-setup.sh`), the dotfiles it deploys (`umbriel/`, `luciole/`, `alacritty/`, `noctalia/`, `wallpapers/`). README.md is the user documentation; keep it in step with behavior changes.
 
 The project was linux-niri (Niri + Nautilus on Fedora), then had a Fedora installer next to the Arch one; both are gone. The Arch installer still converges a home folder carried over from the Fedora version: `configure_user_environment` removes `10-fedora-umbriel-setup.conf`, and `configure_noctalia_settings` strips the `fedora-umbriel-setup` wallpaper block.
 
-Monitors are generic: no deployed file names an output (`cfg/display.toml` is only comments, there's no `xwayland_primary_output`, `SUNSHINE_CAPTURE_OUTPUT` defaults to empty, which leaves `output_name` in sunshine.conf alone). A machine's monitors go in `~/.config/umbriel/cfg/machine.toml`, or in `~/.config/umbriel/outputs.toml`, which Noctalia's Umbriel Displays plugin writes; `config.toml` loads both through `[include.optional]` and `deploy_umbriel_config` carries both over when it replaces `~/.config/umbriel`. `umbriel/machine.example.toml` is the author's desk (DP-1 a 3840x2160 OLED at 165 Hz, scale 1.5, so 2560x1440 logical; DP-2 a 3440x1440 ultrawide at x=2560). Keep `machine.toml` free of keys the repo's files set: the docs don't say whether optional includes apply before or after required ones. Still machine-specific: Noctalia's desktop widget positions (DP-1, 2560 wide), its lock screen widgets (DP-1, 3440x1440) and the keyboard layout `se`.
+Monitors are generic: no deployed file names an output (`cfg/display.toml` is only comments, there's no `xwayland_primary_output`). A machine's monitors go in `~/.config/umbriel/cfg/machine.toml`, or in `~/.config/umbriel/outputs.toml`, which Noctalia's Umbriel Displays plugin writes; `config.toml` loads both through `[include.optional]` and `deploy_umbriel_config` carries both over when it replaces `~/.config/umbriel`. `umbriel/machine.example.toml` is the author's desk (DP-1 a 3840x2160 OLED at 165 Hz, scale 1.5, so 2560x1440 logical; DP-2 a 3440x1440 ultrawide at x=2560). Keep `machine.toml` free of keys the repo's files set: the docs don't say whether optional includes apply before or after required ones. Still machine-specific: Noctalia's desktop widget positions (DP-1, 2560 wide), its lock screen widgets (DP-1, 3440x1440) and the keyboard layout `se`.
 
 The script stays one self-contained file, so it also works downloaded on its own (it then clones the repo for the configs); the README installs with `git clone`.
 
@@ -15,12 +15,11 @@ The script stays one self-contained file, so it also works downloaded on its own
 There's no build. Check scripts with:
 
 ```bash
-bash -n arch-umbriel-setup.sh steam-sunshine-sync.sh
-shellcheck -S warning arch-umbriel-setup.sh steam-sunshine-sync.sh
+bash -n arch-umbriel-setup.sh
+shellcheck -S warning arch-umbriel-setup.sh
 umbriel config validate -c umbriel/config.toml   # needs umbriel; --json for diagnostics
 luciole config validate luciole/config.toml      # needs luciole
 ./arch-umbriel-setup.sh --help                   # options: --configs-only, --no-menu, --no-progress
-./steam-sunshine-sync.sh --dry-run --verbose
 ```
 
 The installer only runs on Arch as a normal (non-root) user with sudo. To exercise parts of it, source it without its last line (`main "$@"`) and stub the system-facing helpers:
@@ -49,7 +48,7 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 
 **Error model**: `set -Eeuo pipefail` with an ERR trap that calls `die`.
 - Core steps stop the script on failure.
-- Snapshots, lsfg-vk and Sunshine (`install_extras`) instead `warn` and `return 1`, so one failing doesn't stop the others. They're called as `install_x || warn …`, so errexit is off inside them, and every command that matters must be checked explicitly (`cmd || { warn "…"; return 1; }`).
+- Snapshots, lsfg-vk and Moonshine (`install_extras`) instead `warn` and `return 1`, so one failing doesn't stop the others. They're called as `install_x || warn …`, so errexit is off inside them, and every command that matters must be checked explicitly (`cmd || { warn "…"; return 1; }`).
 - `pacman_install` fails on error, `pacman_install_optional` warns, and `pacman_install_best_effort` retries packages one at a time; `aur_install` / `aur_install_optional` likewise through paru.
 
 **Re-runs must be safe**. Everything is meant to converge when the script runs again.
@@ -62,7 +61,6 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 - All output (the script's lines and every command's) goes to the terminal and, through `tee`, to the log file.
 - With a terminal, a progress bar is pinned to the bottom two rows (`start_progress`/`stop_progress`), as apt does: they're left out of the terminal's scroll region (DECSTBM), so the log scrolls live above them. `section`, `log` and `warn` redraw it (`progress_update`), straight to `/dev/tty` and in one write each, so it doesn't interleave with the log. An `EXIT` trap and `die` always reset the scroll region; a `WINCH` trap lays it out again after a resize (bash runs it once the current command finishes). Test it by rendering a `script` typescript with a terminal emulator library such as `pyte`.
 - sudo's timestamp is kept fresh by a background loop and `GIT_TERMINAL_PROMPT=0` is exported, so a long unattended run doesn't stop at a prompt. Interactive helpers (`ask_yes_no`, `ask_value`) only prompt when `ASSUME_YES` isn't 1.
-- The menu's `NEWT_COLORS` theme is shared with `steam-sunshine-sync.sh`.
 
 **Where the configs come from**: run from a clone of this repo (the README's install, detected by `umbriel/config.toml` next to the script), the installer deploys that clone's working tree as it is, without fetching; the user updates it with `git pull`. Run on its own, it clones `CONFIG_REPO_URL` at `CONFIG_REPO_BRANCH` (default `main`) into `~/.cache/arch-umbriel-setup/linux-umbriel`. `CONFIG_SOURCE_DIR` overrides both. The header sets `CONFIG_SOURCE_DIR_WAS_SET=1` for the first and last case, and `clone_or_update_config_repo` then skips the clone. Deployment replaces whole directories:
 
@@ -76,7 +74,7 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 
 `verify_config_source` requires all of them to exist. `validate_user_configs` then runs both apps' validators and warns on problems.
 
-**Packages**: pacman (`--needed`, `--noconfirm` with `ASSUME_YES=1`) and the AUR through paru (`--removemake` always, so build-only dependencies don't stay installed; `--skipreview` unless `PARU_REVIEW=1`). `ensure_paru` builds `PARU_PACKAGE` (`paru-bin`) from its AUR git repo with `makepkg -si`. Packages `aur_install` built are collected in `AUR_PACKAGES_BUILT`, and `clean_aur_build_cache` deletes their folders in paru's clone cache at the end (a `lib32-` split package lives in its base's folder). The desktop, Steam, gamescope, LACT, GameMode, MangoHud, Godot and the base tools are in the official repos (the `lib32-` GameMode and MangoHud libraries only when multilib is on, i.e. with Steam or lsfg-vk; `install_gamemode` adds the user to the `gamemode` group); Heroic, game-devices-udev, VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend, ProtonUp-Qt, McMojave cursors, lsfg-vk, Sunshine and the Limine snapshot tools come from the AUR. There's no Flatpak. The base list leaves out what Arch's `base` already has (curl, tar, xz, dbus) and what apps pull in themselves (gtk3/4, qt6-declarative); `pacman-contrib` is there for `paccache.timer`.
+**Packages**: pacman (`--needed`, `--noconfirm` with `ASSUME_YES=1`) and the AUR through paru (`--removemake` always, so build-only dependencies don't stay installed; `--skipreview` unless `PARU_REVIEW=1`). `ensure_paru` builds `PARU_PACKAGE` (`paru-bin`) from its AUR git repo with `makepkg -si`. Packages `aur_install` built are collected in `AUR_PACKAGES_BUILT`, and `clean_aur_build_cache` deletes their folders in paru's clone cache at the end (a `lib32-` split package lives in its base's folder). The desktop, Steam, gamescope, LACT, GameMode, MangoHud, Godot and the base tools are in the official repos (the `lib32-` GameMode and MangoHud libraries only when multilib is on, i.e. with Steam or lsfg-vk; `install_gamemode` adds the user to the `gamemode` group); Heroic, game-devices-udev, VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend, ProtonUp-Qt, McMojave cursors, lsfg-vk, Moonshine and the Limine snapshot tools come from the AUR. There's no Flatpak. The base list leaves out what Arch's `base` already has (curl, tar, xz, dbus) and what apps pull in themselves (gtk3/4, qt6-declarative); `pacman-contrib` is there for `paccache.timer`.
 - **Order**: `enable_multilib` (when Steam or lsfg-vk is on) before `upgrade_system` (`pacman -Syu`: Arch doesn't support installing on an outdated system), so one sync covers both.
 - **Steam**: `vulkan_driver_packages` picks the 32-bit Vulkan driver from `lspci` (matched case-sensitively: "ATI" is in "CorporATIon") and installs it before Steam, since unattended pacman would pick the first provider. NVIDIA's kernel module is left to the user (warned about).
 - **lsfg-vk** always builds its 32-bit layer, but its PKGBUILD lists `lib32-gcc-libs` and `lib32-vulkan-icd-loader` only as runtime dependencies, so `install_lsfg_vk` installs them first (`--asdeps`).
@@ -103,15 +101,11 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 - Defining `[keybinds]` replaces Umbriel's built-in binds, and a user config replaces the packaged `/usr/share/umbriel/config.toml` entirely, so useful defaults from it (Noctalia's window and layer rules, the hot corner) are copied into `cfg/`.
 - In `rules.toml`, rules combine in order and later values win, so the general appearance rule (opacity, blur, rounded corners) is first and app-specific rules override it. Patterns are regexes; they're TOML literal strings ('...') so `\d` needs no escaping.
 - Workspaces are Umbriel's dynamic ones, with no named workspaces and no `default_workspace` rules; `workspaces.toml` only sets `back_and_forth`. `Mod+1..9` switch by position (`workspace-switch --index N`). Noctalia's bar labels them by number (its default `label_source = "id"`).
-- Sunshine streams the monitor it picks itself; the installer sets its capture output only when `SUNSHINE_CAPTURE_OUTPUT` names one.
 
 ## Noctalia plugins
 
 Umbriel has no plugin system; the Umbriel integrations are Noctalia plugins. The repo's `noctalia/settings.toml` lists them in `[plugins] enabled` (`noctalia/umbriel-companion`, `barrulus/umbriel-shaders` from the official source; `samxu29/umbriel-scratchpad`, `soul/umbriel-keybinds`, `prponkshe/umbriel-displays` from the community source), with default settings. Noctalia's docs don't say a listed plugin is downloaded at startup, only on `noctalia msg plugins enable <id>` (download if needed, then enable), so `enable_noctalia_plugins` runs that for each id `noctalia_plugin_ids` reads from the repo's file, when `noctalia msg plugins list` answers; otherwise the ids go to `NOCTALIA_PLUGINS_PENDING` and `print_next_steps` prints the command. Enabling doesn't place a plugin's bar widget: that's a `[widget.<name>] type = "<author>/<plugin>:<entry>"` table plus the name in a `[bar.default]` lane (entry ids from each plugin's `plugin.toml` `[[widget]] id`). Placed: `umbriel_scratchpad` in `start`, `umbriel_companion` and `umbriel_shaders` in `center`, `umbriel_displays` in `end`; Keybinds has no bar widget placed. Downloads live in `~/.local/state/noctalia/plugins/` (git sources) and `~/.local/share/noctalia/plugins/` (local), which is why only `settings.toml` is deployed into the state folder.
 
-## steam-sunshine-sync.sh
+## Moonshine (game streaming)
 
-Standalone and safe to re-run.
-- Finds Steam libraries (native or Flatpak, plus every folder in `libraryfolders.vdf`) and the installed games, and lets the user pick some (whiptail or dialog checklist, or a numbered prompt); the choice is saved in `SELECTION_FILE`. Missing tools (jq, curl, ImageMagick, whiptail) are installed with pacman.
-- Writes each picked game into Sunshine's `apps.json` as a plain detached `<steam> steam://rungameid/<appid>` launcher with cover art from Steam's CDN (converted to PNG), and nothing else: no prep-cmd. It only replaces its own slice (entries whose `detached` contains `steam://rungameid/`), so hand-added apps are kept, and a re-sync drops uninstalled games and the prep-cmds older versions wrote.
-- Backs up `apps.json` before each write (newest `APPS_JSON_BACKUPS_TO_KEEP` kept) and restarts Sunshine's user service when it's running.
+Moonshine replaced Sunshine (and the old `steam-sunshine-sync.sh`): it streams to Moonlight 6+ from a headless session per stream (its own compositor, ferriscope), not from the Umbriel desktop, so no output or capture setting applies, and it scans Steam (and Heroic, desktop entries) itself. `install_moonshine` installs `MOONSHINE_PACKAGE` (`moonshine-bin`, prebuilt, maintained by Moonshine's author; it releases about weekly, so check the PKGBUILD when something changes), adds the user to `moonshine` (a sysusers group from the package) and `input`, and with `ENABLE_MOONSHINE_AUTOSTART` runs `loginctl enable-linger` and enables, without starting, the system unit `moonshine@$USER` (it runs as the user and needs `/run/user/<uid>`; its kernel modules load at boot from `modules-load.d`, and `Restart=always` would loop until then). Nothing writes `~/.config/moonshine/config.toml`: Moonshine makes it on first start. `disable_old_sunshine` turns off a Sunshine user service left by older runs (same ports 47984-48010, 47990) and leaves its package, which `print_next_steps` names. Moonshine's control panel (47990) has no authentication; the docs say so.

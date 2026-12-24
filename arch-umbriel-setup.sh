@@ -116,13 +116,11 @@ LIMINE_CONF_PATH="${LIMINE_CONF_PATH:-}"
 #                       Btrfs and Limine.
 #   INSTALL_LSFG_VK  -- lsfg-vk frame generation, from the AUR (needs
 #                       Lossless Scaling on Steam to be useful).
-#   INSTALL_SUNSHINE -- Sunshine streaming host, set to start on login.
-#
-# steam-sunshine-sync.sh is not run from here: it needs Steam logged in and
-# games installed first. Run it on its own afterwards (the summary says so).
+#   INSTALL_MOONSHINE -- Moonshine game streaming server for Moonlight
+#                        clients, from the AUR, started at boot.
 ENABLE_SNAPSHOTS="${ENABLE_SNAPSHOTS:-1}"
 INSTALL_LSFG_VK="${INSTALL_LSFG_VK:-1}"
-INSTALL_SUNSHINE="${INSTALL_SUNSHINE:-1}"
+INSTALL_MOONSHINE="${INSTALL_MOONSHINE:-1}"
 
 # Snapshots: how many snapper keeps (snap-pac's pre/post pairs count as
 # two). The snapshots get their own top-level Btrfs subvolume, mounted at
@@ -140,17 +138,15 @@ LSFG_VK_PACKAGES="${LSFG_VK_PACKAGES:-lsfg-vk lib32-lsfg-vk}"
 # vulkan-tools ships vkcube, to check the layer loads.
 INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
 
-# The AUR's prebuilt package (sunshine builds it from source).
-SUNSHINE_PACKAGE="${SUNSHINE_PACKAGE:-sunshine-bin}"
-ENABLE_SUNSHINE_AUTOSTART="${ENABLE_SUNSHINE_AUTOSTART:-1}"
-# The connector Sunshine streams (find names with: umbriel outputs). Empty
-# leaves output_name in sunshine.conf as it is (Sunshine picks a monitor
-# itself when it's unset).
-SUNSHINE_CAPTURE_OUTPUT="${SUNSHINE_CAPTURE_OUTPUT:-}"
-# How Sunshine captures it: wlr (wlr-screencopy), which Umbriel's streaming
-# guide uses. Empty leaves Sunshine's own choice.
-SUNSHINE_CAPTURE_METHOD="${SUNSHINE_CAPTURE_METHOD:-wlr}"
-SUNSHINE_CONFIG_DIR="${SUNSHINE_CONFIG_DIR:-$HOME/.config/sunshine}"
+# Moonshine, from its author's prebuilt AUR package. Each stream runs in a
+# headless session of its own (a game or Steam Big Picture), not on the
+# desktop, and Moonshine finds the Steam games itself; its settings are in
+# ~/.config/moonshine/config.toml, made on first start. Needs a GPU with
+# Vulkan video encoding (AMD RDNA2+, NVIDIA RTX, Intel Arc).
+MOONSHINE_PACKAGE="${MOONSHINE_PACKAGE:-moonshine-bin}"
+# Enable its system service, moonshine@<user>, which runs as the user and
+# needs their systemd instance up at boot, hence lingering.
+ENABLE_MOONSHINE_AUTOSTART="${ENABLE_MOONSHINE_AUTOSTART:-1}"
 
 # What the script does:
 #   full    -- the whole setup: packages, apps, boot, configs, greeter, ...
@@ -198,11 +194,10 @@ SETUP_FEATURES=(
   "watchdog|DISABLE_HARDWARE_WATCHDOG|Silence the watchdog shutdown warning"
   "snapshots|ENABLE_SNAPSHOTS|Btrfs snapshots in Limine's boot menu"
   "lsfg|INSTALL_LSFG_VK|lsfg-vk frame generation (AUR)"
-  "sunshine|INSTALL_SUNSHINE|Sunshine streaming host (AUR)"
+  "moonshine|INSTALL_MOONSHINE|Moonshine game streaming (AUR)"
 )
 
-# The same whiptail theme as steam-sunshine-sync.sh: white dialog, black
-# text, green buttons, red for whatever has focus -- readable in any
+# The whiptail theme: white dialog, black text, green buttons, red for whatever has focus -- readable in any
 # terminal palette. Left alone if NEWT_COLORS is already set.
 NEWT_COLORS="${NEWT_COLORS:-root=,black
 window=black,white
@@ -297,10 +292,12 @@ declare -a AUR_PACKAGES_BUILT=()
 # Noctalia plugins that couldn't be enabled now (Noctalia wasn't running).
 declare -a NOCTALIA_PLUGINS_PENDING=()
 
-# Set by the snapshot, lsfg-vk and Sunshine steps, for the summary.
+# Set by the snapshot, lsfg-vk and Moonshine steps, for the summary.
 SNAPSHOTS_ENABLED=0
 LSFG_VK_INSTALLED=0
-SUNSHINE_INSTALLED=0
+MOONSHINE_INSTALLED=0
+# Sunshine packages still installed from before Moonshine replaced it.
+SUNSHINE_PACKAGES_LEFT=""
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   COLOR_RESET=$'\033[0m'
@@ -2744,78 +2741,56 @@ install_lsfg_vk() {
   record_change "Installed lsfg-vk (${packages[*]}) from the AUR."
 }
 
-# Sets output_name and capture in sunshine.conf, each unless its setting is
-# empty, keeping everything else in it.
-configure_sunshine_capture_output() {
-  local config_file="$SUNSHINE_CONFIG_DIR/sunshine.conf"
-  local -a settings=() keys=()
-  [[ -z "$SUNSHINE_CAPTURE_OUTPUT" ]] || { settings+=("output_name = $SUNSHINE_CAPTURE_OUTPUT"); keys+=(output_name); }
-  [[ -z "$SUNSHINE_CAPTURE_METHOD" ]] || { settings+=("capture = $SUNSHINE_CAPTURE_METHOD"); keys+=(capture); }
-  local wanted needs_update=0 tmp key_pattern
-
-  if ((${#settings[@]} == 0)); then
-    log "Leaving Sunshine's capture settings to Sunshine."
-    return 0
-  fi
-
-  for wanted in "${settings[@]}"; do
-    [[ -f "$config_file" ]] && grep -qxF -- "$wanted" "$config_file" || needs_update=1
-  done
-  if ((!needs_update)); then
-    log "Sunshine's capture settings are already: ${settings[*]}."
-    return 0
-  fi
-
-  tmp="$(mktemp)"
-  if [[ -f "$config_file" ]]; then
-    key_pattern="$(IFS='|'; printf '%s' "${keys[*]}")"
-    grep -vE "^[[:space:]]*($key_pattern)[[:space:]]*=" "$config_file" >"$tmp" || true
-  fi
-  printf '%s\n' "${settings[@]}" >>"$tmp"
-  write_user_file "$config_file" 0644 <"$tmp"
-  rm -f "$tmp"
-  record_change "Set Sunshine's capture settings in $config_file: ${settings[*]}."
+# Adds the user to an existing group (applies at their next login).
+add_user_to_group() {
+  local group="$1"
+  getent group "$group" >/dev/null || { warn "There's no $group group; $USER was not added to it."; return 1; }
+  id -nG "$USER" | tr ' ' '\n' | grep -qx -- "$group" && return 0
+  run_sudo usermod -aG "$group" "$USER" || { warn "Could not add $USER to the $group group."; return 1; }
+  record_change "Added $USER to the $group group (applies at the next login)."
 }
 
-# Sunshine's user service as installed: app-dev.lizardbyte.app.Sunshine in
-# current packages, sunshine in older ones. systemd won't enable a unit by
-# an alias name, and current packages only keep "sunshine" as an alias.
-sunshine_unit() {
-  local unit dir
+# Sunshine, which Moonshine replaced in this script, listens on the same
+# ports, so its user service is stopped and disabled. Its package is left
+# for the user to remove (print_next_steps says how).
+disable_old_sunshine() {
+  local unit runtime_dir
+  runtime_dir="/run/user/$(id -u)"
   for unit in app-dev.lizardbyte.app.Sunshine.service sunshine.service; do
-    for dir in /usr/lib/systemd/user /usr/local/lib/systemd/user /etc/systemd/user; do
-      if [[ -f "$dir/$unit" && ! -L "$dir/$unit" ]]; then
-        printf '%s' "$unit"
-        return 0
-      fi
-    done
+    env XDG_RUNTIME_DIR="$runtime_dir" systemctl --user is-enabled --quiet "$unit" 2>/dev/null || continue
+    if env XDG_RUNTIME_DIR="$runtime_dir" systemctl --user disable --now "$unit"; then
+      record_change "Disabled Sunshine's user service ($unit): Moonshine uses the same ports."
+    else
+      warn "Could not disable Sunshine's user service ($unit); it would take Moonshine's ports."
+    fi
   done
-  return 1
+  SUNSHINE_PACKAGES_LEFT="$(pacman -Qq sunshine sunshine-bin sunshine-git 2>/dev/null | tr '\n' ' ' || true)"
+  SUNSHINE_PACKAGES_LEFT="${SUNSHINE_PACKAGES_LEFT% }"
 }
 
-install_sunshine() {
-  aur_install "$SUNSHINE_PACKAGE" || { warn "Could not install $SUNSHINE_PACKAGE from the AUR."; return 1; }
-  record_change "Installed Sunshine ($SUNSHINE_PACKAGE)."
-  SUNSHINE_INSTALLED=1
+install_moonshine() {
+  aur_install "$MOONSHINE_PACKAGE" || { warn "Could not install $MOONSHINE_PACKAGE from the AUR."; return 1; }
+  record_change "Installed Moonshine ($MOONSHINE_PACKAGE)."
+  MOONSHINE_INSTALLED=1
+  disable_old_sunshine
 
-  configure_sunshine_capture_output
+  # moonshine (the package's group): keeping the PC awake while streaming
+  # and the sandbox's input devices; input: virtual gamepads.
+  add_user_to_group moonshine || true
+  add_user_to_group input || true
 
-  if [[ "$ENABLE_SUNSHINE_AUTOSTART" != "1" ]]; then
-    log "Sunshine autostart is disabled."
+  if [[ "$ENABLE_MOONSHINE_AUTOSTART" != "1" ]]; then
+    log "Moonshine autostart is disabled."
     return 0
   fi
-  local unit
-  unit="$(sunshine_unit || true)"
-  [[ -n "$unit" ]] || {
-    warn "Could not find Sunshine's systemd user service; autostart was not set up."
-    return 0
-  }
-  if set_systemd_user_service "$unit"; then
-    record_change "Enabled the Sunshine user service ($unit) to start on login."
-  fi
+  # Enabled, not started: the kernel modules it needs (uinput, uhid, cuse)
+  # load at boot, and the service would restart every 5 s until then.
+  run_sudo loginctl enable-linger "$USER" || { warn "Could not enable lingering for $USER; Moonshine was not set to start at boot."; return 1; }
+  run_sudo systemctl enable "moonshine@$USER.service" || { warn "Could not enable moonshine@$USER.service."; return 1; }
+  record_change "Enabled moonshine@$USER.service and lingering for $USER, so Moonshine starts at boot."
 }
 
-# The snapshot, lsfg-vk and Sunshine steps return 1 (after a warning) instead
+# The snapshot, lsfg-vk and Moonshine steps return 1 (after a warning) instead
 # of stopping the script: by then the desktop is already set up, and one of
 # them failing shouldn't keep the others from running. Called with `||`,
 # so errexit is off inside them: every step that matters is checked.
@@ -2827,11 +2802,11 @@ install_extras() {
     log "lsfg-vk installation is disabled."
   fi
 
-  if [[ "$INSTALL_SUNSHINE" == "1" ]]; then
-    log "Installing the Sunshine streaming host."
-    install_sunshine || warn "Sunshine was not installed (see above); re-run the script once it's fixed."
+  if [[ "$INSTALL_MOONSHINE" == "1" ]]; then
+    log "Installing the Moonshine streaming server."
+    install_moonshine || warn "Moonshine was not set up (see above); re-run the script once it's fixed."
   else
-    log "Sunshine installation is disabled."
+    log "Moonshine installation is disabled."
   fi
 
   # Last: snap-pac snapshots every pacman transaction from then on, and the
@@ -2845,7 +2820,7 @@ install_extras() {
 }
 
 print_next_steps() {
-  ((SNAPSHOTS_ENABLED || LSFG_VK_INSTALLED || SUNSHINE_INSTALLED || ${#NOCTALIA_PLUGINS_PENDING[@]})) || return 0
+  ((SNAPSHOTS_ENABLED || LSFG_VK_INSTALLED || MOONSHINE_INSTALLED || ${#NOCTALIA_PLUGINS_PENDING[@]})) || return 0
 
   printf '\n  %sNext steps:%s\n' "$COLOR_GREEN" "$COLOR_RESET"
 
@@ -2855,12 +2830,23 @@ print_next_steps() {
     printf '  Their bar widgets are already placed and appear once enabled.\n'
   fi
 
-  if ((SUNSHINE_INSTALLED)); then
-    printf '\n  Sunshine:\n'
-    printf '  1. Open https://localhost:47990 and create the Sunshine admin login.\n'
-    printf '     Sunshine accepts no streams until that is done.\n'
-    printf '  2. Log in to Steam and install games, then add them to Sunshine with:\n'
-    printf '     bash %s/steam-sunshine-sync.sh --select\n' "$CONFIG_SOURCE_DIR"
+  if ((MOONSHINE_INSTALLED)); then
+    printf '\n  Moonshine:\n'
+    if [[ "$ENABLE_MOONSHINE_AUTOSTART" == "1" ]]; then
+      printf '  1. Reboot: Moonshine starts at boot, and the groups and kernel modules\n'
+      printf '     it needs apply then. Logs: journalctl -u moonshine@%s\n' "$USER"
+    else
+      printf '  1. Reboot, then start it with:\n'
+      printf '     sudo loginctl enable-linger %s; sudo systemctl enable --now moonshine@%s\n' "$USER" "$USER"
+    fi
+    printf '  2. In Moonlight (6.0 or newer), add this PC and type the PIN it shows\n'
+    printf '     on the Clients page at http://localhost:47990. Steam games are listed\n'
+    printf '     by themselves; other apps are added there too.\n'
+    printf '  The control panel has no password: keep its ports to your home network.\n'
+    if [[ -n "$SUNSHINE_PACKAGES_LEFT" ]]; then
+      printf '  Sunshine is still installed, with its service off. Remove it with:\n'
+      printf '     paru -Rns %s\n' "$SUNSHINE_PACKAGES_LEFT"
+    fi
   fi
 
   if ((LSFG_VK_INSTALLED)); then
