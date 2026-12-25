@@ -114,13 +114,10 @@ LIMINE_CONF_PATH="${LIMINE_CONF_PATH:-}"
 #                       after every pacman transaction (snap-pac), listed in
 #                       Limine's boot menu (limine-snapper-sync). Needs / on
 #                       Btrfs and Limine.
-#   INSTALL_LSFG_VK  -- lsfg-vk frame generation, from the AUR (needs
-#                       Lossless Scaling on Steam to be useful).
-#   INSTALL_MOONSHINE -- Moonshine game streaming server for Moonlight
-#                        clients, from the AUR, started at boot.
+#
+# Moonshine streaming, lsfg-vk and the firewall are set up by
+# arch-umbriel-postinstall.sh, run after this script and a reboot.
 ENABLE_SNAPSHOTS="${ENABLE_SNAPSHOTS:-1}"
-INSTALL_LSFG_VK="${INSTALL_LSFG_VK:-1}"
-INSTALL_MOONSHINE="${INSTALL_MOONSHINE:-1}"
 
 # Snapshots: how many snapper keeps (snap-pac's pre/post pairs count as
 # two). The snapshots get their own top-level Btrfs subvolume, mounted at
@@ -133,20 +130,6 @@ SNAPSHOTS_SUBVOLUME="${SNAPSHOTS_SUBVOLUME:-@.snapshots}"
 # limine-snapper-sync, with mkinitcpio (the AUR's limine-mkinitcpio-hook).
 LIMINE_ENTRY_TOOL_PACKAGE="${LIMINE_ENTRY_TOOL_PACKAGE:-limine-mkinitcpio-hook}"
 LIMINE_SNAPPER_SYNC_PACKAGE="${LIMINE_SNAPPER_SYNC_PACKAGE:-limine-snapper-sync}"
-
-LSFG_VK_PACKAGES="${LSFG_VK_PACKAGES:-lsfg-vk lib32-lsfg-vk}"
-# vulkan-tools ships vkcube, to check the layer loads.
-INSTALL_VULKAN_TOOLS="${INSTALL_VULKAN_TOOLS:-1}"
-
-# Moonshine, from its author's prebuilt AUR package. Each stream runs in a
-# headless session of its own (a game or Steam Big Picture), not on the
-# desktop, and Moonshine finds the Steam games itself; its settings are in
-# ~/.config/moonshine/config.toml, made on first start. Needs a GPU with
-# Vulkan video encoding (AMD RDNA2+, NVIDIA RTX, Intel Arc).
-MOONSHINE_PACKAGE="${MOONSHINE_PACKAGE:-moonshine-bin}"
-# Enable its system service, moonshine@<user>, which runs as the user and
-# needs their systemd instance up at boot, hence lingering.
-ENABLE_MOONSHINE_AUTOSTART="${ENABLE_MOONSHINE_AUTOSTART:-1}"
 
 # What the script does:
 #   full    -- the whole setup: packages, apps, boot, configs, greeter, ...
@@ -193,8 +176,6 @@ SETUP_FEATURES=(
   "plymouth|CONFIGURE_PLYMOUTH|Boot splash (Plymouth)"
   "watchdog|DISABLE_HARDWARE_WATCHDOG|Silence the watchdog shutdown warning"
   "snapshots|ENABLE_SNAPSHOTS|Btrfs snapshots in Limine's boot menu"
-  "lsfg|INSTALL_LSFG_VK|lsfg-vk frame generation (AUR)"
-  "moonshine|INSTALL_MOONSHINE|Moonshine game streaming (AUR)"
 )
 
 # The whiptail theme: white dialog, black text, green buttons, red for whatever has focus -- readable in any
@@ -292,12 +273,8 @@ declare -a AUR_PACKAGES_BUILT=()
 # Noctalia plugins that couldn't be enabled now (Noctalia wasn't running).
 declare -a NOCTALIA_PLUGINS_PENDING=()
 
-# Set by the snapshot, lsfg-vk and Moonshine steps, for the summary.
+# Set by the snapshot step, for the summary.
 SNAPSHOTS_ENABLED=0
-LSFG_VK_INSTALLED=0
-MOONSHINE_INSTALLED=0
-# Sunshine packages still installed from before Moonshine replaced it.
-SUNSHINE_PACKAGES_LEFT=""
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   COLOR_RESET=$'\033[0m'
@@ -757,7 +734,7 @@ prepare_runtime() {
   log "System backups: $SYSTEM_BACKUP_ROOT"
 
   # Keeps sudo's timestamp fresh for the whole run, so a long step (like the
-  # lsfg-vk build) doesn't stop an unattended run at a password prompt.
+  # AUR build) doesn't stop an unattended run at a password prompt.
   # Stops when this script does.
   (
     while kill -0 "$$" 2>/dev/null; do
@@ -920,7 +897,7 @@ pacman_install_best_effort() {
   done
 }
 
-# Steam and lsfg-vk's 32-bit layer come from multilib, which Arch ships
+# Steam comes from multilib, which Arch ships
 # commented out in /etc/pacman.conf. The next pacman -Syu syncs it.
 enable_multilib() {
   if grep -q '^\[multilib\]' /etc/pacman.conf; then
@@ -978,7 +955,7 @@ ensure_paru() {
 # show the build files; PARU_REVIEW=1 shows them (and asks).
 aur_install() {
   ensure_paru
-  # --removemake: build-only packages (lsfg-vk's cmake, ...) are removed
+  # --removemake: build-only packages (cmake, ...) are removed
   # again afterwards; paru keeps them by default.
   local args=(-S --needed --removemake)
   if [[ "$ASSUME_YES" == "1" ]]; then
@@ -2726,91 +2703,12 @@ TERMINAL_ARG=\"-e\""
   record_change "Set up Btrfs snapshots: snapper with snap-pac (a snapshot before and after every pacman transaction), listed in Limine's boot menu."
 }
 
-install_lsfg_vk() {
-  local packages=()
-  read -r -a packages <<<"$LSFG_VK_PACKAGES"
-  # lsfg-vk always builds its 32-bit layer too, but the PKGBUILD lists the
-  # 32-bit libraries only as lib32-lsfg-vk's runtime dependencies, so the
-  # build fails without them (Steam usually brings them in first).
-  pacman_install --asdeps lib32-gcc-libs lib32-vulkan-icd-loader || { warn "Could not install the 32-bit libraries lsfg-vk builds against (is multilib enabled?)."; return 1; }
-  aur_install "${packages[@]}" || { warn "Could not install ${packages[*]} from the AUR."; return 1; }
-  if [[ "$INSTALL_VULKAN_TOOLS" == "1" ]]; then
-    pacman_install_optional vulkan-tools || true
-  fi
-  LSFG_VK_INSTALLED=1
-  record_change "Installed lsfg-vk (${packages[*]}) from the AUR."
-}
-
-# Adds the user to an existing group (applies at their next login).
-add_user_to_group() {
-  local group="$1"
-  getent group "$group" >/dev/null || { warn "There's no $group group; $USER was not added to it."; return 1; }
-  id -nG "$USER" | tr ' ' '\n' | grep -qx -- "$group" && return 0
-  run_sudo usermod -aG "$group" "$USER" || { warn "Could not add $USER to the $group group."; return 1; }
-  record_change "Added $USER to the $group group (applies at the next login)."
-}
-
-# Sunshine, which Moonshine replaced in this script, listens on the same
-# ports, so its user service is stopped and disabled. Its package is left
-# for the user to remove (print_next_steps says how).
-disable_old_sunshine() {
-  local unit runtime_dir
-  runtime_dir="/run/user/$(id -u)"
-  for unit in app-dev.lizardbyte.app.Sunshine.service sunshine.service; do
-    env XDG_RUNTIME_DIR="$runtime_dir" systemctl --user is-enabled --quiet "$unit" 2>/dev/null || continue
-    if env XDG_RUNTIME_DIR="$runtime_dir" systemctl --user disable --now "$unit"; then
-      record_change "Disabled Sunshine's user service ($unit): Moonshine uses the same ports."
-    else
-      warn "Could not disable Sunshine's user service ($unit); it would take Moonshine's ports."
-    fi
-  done
-  SUNSHINE_PACKAGES_LEFT="$(pacman -Qq sunshine sunshine-bin sunshine-git 2>/dev/null | tr '\n' ' ' || true)"
-  SUNSHINE_PACKAGES_LEFT="${SUNSHINE_PACKAGES_LEFT% }"
-}
-
-install_moonshine() {
-  aur_install "$MOONSHINE_PACKAGE" || { warn "Could not install $MOONSHINE_PACKAGE from the AUR."; return 1; }
-  record_change "Installed Moonshine ($MOONSHINE_PACKAGE)."
-  MOONSHINE_INSTALLED=1
-  disable_old_sunshine
-
-  # moonshine (the package's group): keeping the PC awake while streaming
-  # and the sandbox's input devices; input: virtual gamepads.
-  add_user_to_group moonshine || true
-  add_user_to_group input || true
-
-  if [[ "$ENABLE_MOONSHINE_AUTOSTART" != "1" ]]; then
-    log "Moonshine autostart is disabled."
-    return 0
-  fi
-  # Enabled, not started: the kernel modules it needs (uinput, uhid, cuse)
-  # load at boot, and the service would restart every 5 s until then.
-  run_sudo loginctl enable-linger "$USER" || { warn "Could not enable lingering for $USER; Moonshine was not set to start at boot."; return 1; }
-  run_sudo systemctl enable "moonshine@$USER.service" || { warn "Could not enable moonshine@$USER.service."; return 1; }
-  record_change "Enabled moonshine@$USER.service and lingering for $USER, so Moonshine starts at boot."
-}
-
-# The snapshot, lsfg-vk and Moonshine steps return 1 (after a warning) instead
-# of stopping the script: by then the desktop is already set up, and one of
-# them failing shouldn't keep the others from running. Called with `||`,
-# so errexit is off inside them: every step that matters is checked.
+# The snapshot step returns 1 (after a warning) instead of stopping the
+# script: by then the desktop is already set up. Called with `||`, so
+# errexit is off inside it: every step that matters is checked. Last, since
+# snap-pac snapshots every pacman transaction from then on, and earlier
+# installs would each add a pre and a post snapshot to the boot menu.
 install_extras() {
-  if [[ "$INSTALL_LSFG_VK" == "1" ]]; then
-    log "Installing lsfg-vk frame generation."
-    install_lsfg_vk || warn "lsfg-vk was not installed (see above); re-run the script once it's fixed."
-  else
-    log "lsfg-vk installation is disabled."
-  fi
-
-  if [[ "$INSTALL_MOONSHINE" == "1" ]]; then
-    log "Installing the Moonshine streaming server."
-    install_moonshine || warn "Moonshine was not set up (see above); re-run the script once it's fixed."
-  else
-    log "Moonshine installation is disabled."
-  fi
-
-  # Last: snap-pac snapshots every pacman transaction from then on, and the
-  # installs above would each add a pre and a post snapshot to the boot menu.
   if [[ "$ENABLE_SNAPSHOTS" == "1" ]]; then
     log "Setting up Btrfs snapshots in Limine's boot menu."
     install_snapshots || warn "Snapshots were not set up (see above); re-run the script once it's fixed."
@@ -2820,7 +2718,7 @@ install_extras() {
 }
 
 print_next_steps() {
-  ((SNAPSHOTS_ENABLED || LSFG_VK_INSTALLED || MOONSHINE_INSTALLED || ${#NOCTALIA_PLUGINS_PENDING[@]})) || return 0
+  [[ "$SETUP_MODE" == "full" ]] || ((SNAPSHOTS_ENABLED || ${#NOCTALIA_PLUGINS_PENDING[@]})) || return 0
 
   printf '\n  %sNext steps:%s\n' "$COLOR_GREEN" "$COLOR_RESET"
 
@@ -2828,37 +2726,6 @@ print_next_steps() {
     printf '\n  Noctalia plugins: once logged in, download and enable them with:\n'
     printf '     for p in %s; do noctalia msg plugins enable "$p"; done\n' "${NOCTALIA_PLUGINS_PENDING[*]}"
     printf '  Their bar widgets are already placed and appear once enabled.\n'
-  fi
-
-  if ((MOONSHINE_INSTALLED)); then
-    printf '\n  Moonshine:\n'
-    if [[ "$ENABLE_MOONSHINE_AUTOSTART" == "1" ]]; then
-      printf '  1. Reboot: Moonshine starts at boot, and the groups and kernel modules\n'
-      printf '     it needs apply then. Logs: journalctl -u moonshine@%s\n' "$USER"
-    else
-      printf '  1. Reboot, then start it with:\n'
-      printf '     sudo loginctl enable-linger %s; sudo systemctl enable --now moonshine@%s\n' "$USER" "$USER"
-    fi
-    printf '  2. In Moonlight (6.0 or newer), add this PC and type the PIN it shows\n'
-    printf '     on the Clients page at http://localhost:47990. Steam games are listed\n'
-    printf '     by themselves; other apps are added there too.\n'
-    printf '  The control panel has no password: keep its ports to your home network.\n'
-    if [[ -n "$SUNSHINE_PACKAGES_LEFT" ]]; then
-      printf '  Sunshine is still installed, with its service off. Remove it with:\n'
-      printf '     paru -Rns %s\n' "$SUNSHINE_PACKAGES_LEFT"
-    fi
-  fi
-
-  if ((LSFG_VK_INSTALLED)); then
-    printf '\n  lsfg-vk:\n'
-    printf '  1. Buy and install Lossless Scaling on Steam, and switch it to the\n'
-    printf '     "lsfg-vk" beta branch (right-click > Properties > Betas). If your\n'
-    printf '     Steam library is in an unusual place, set "dll" under [global] in\n'
-    printf '     ~/.config/lsfg-vk/conf.toml.\n'
-    printf '  2. Run lsfg-vk-ui to create a profile, or launch a game with\n'
-    printf '     LSFGVK_PROFILE=<name>.\n'
-    printf '  3. Check the layer loads with vkcube (DISABLE_LSFGVK=1 vkcube to\n'
-    printf '     compare). Pacing mode needs Vsync on. Docs: https://lsfg-vk.dev/docs/getting-started/\n'
   fi
 
   if ((SNAPSHOTS_ENABLED)); then
@@ -2870,6 +2737,12 @@ print_next_steps() {
     printf '  - limine-entry-tool now writes the kernel entries in %s, from\n' "$LIMINE_CONF"
     printf '    /etc/kernel/cmdline; the entries your Arch install wrote for the same\n'
     printf '    kernels were removed (a backup is under /var/backups/arch-umbriel-setup).\n'
+  fi
+
+  if [[ "$SETUP_MODE" == "full" ]]; then
+    printf '\n  Streaming, frame generation and firewall: reboot, then run\n'
+    printf '     bash %s/arch-umbriel-postinstall.sh\n' "$CONFIG_SOURCE_DIR"
+    printf '  It sets up Moonshine, lsfg-vk and a ufw firewall for the home network.\n'
   fi
 }
 
@@ -2979,7 +2852,7 @@ main() {
   fi
 
   section "System update and base packages"
-  if [[ "$INSTALL_STEAM" == "1" || "$INSTALL_LSFG_VK" == "1" ]]; then
+  if [[ "$INSTALL_STEAM" == "1" ]]; then
     enable_multilib
   fi
   upgrade_system
@@ -3014,7 +2887,7 @@ main() {
   configure_noctalia_greeter
   configure_greetd_keyring
 
-  section "Snapshots, frame generation and streaming"
+  section "Snapshots"
   install_extras
   clean_aur_build_cache
   prune_backup_runs

@@ -70,9 +70,10 @@ Optional, ticked by default:
 - McMojave cursors
 - Login screen (greetd + Noctalia Greeter)
 - Plymouth boot splash, watchdog warning fix
-- lsfg-vk frame generation
-- Moonshine game streaming (AUR)
 - Btrfs snapshots in the boot menu
+
+Game streaming, frame generation and the firewall come afterwards, from
+[the post-install script](#after-the-first-reboot).
 
 ### Notes
 
@@ -170,7 +171,33 @@ the repo to keep them, since the next config update overwrites it.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
 
-## Game streaming (Moonshine)
+## After the first reboot
+
+```bash
+cd linux-umbriel
+./arch-umbriel-postinstall.sh
+```
+
+A checklist picks the steps, all ticked by default. The script is safe to run
+again, for example after installing an app the firewall should let in.
+
+- **Moonshine game streaming** (AUR). It installs your GPU's Vulkan driver
+  too and starts Moonshine at boot.
+- **lsfg-vk frame generation** (AUR). It's only useful if you own Lossless
+  Scaling on Steam.
+- **Firewall** (ufw). Incoming connections are allowed only from your home
+  network, and only to what your installed apps need:
+  - Moonshine
+  - LocalSend
+  - Steam Remote Play
+  - mDNS and WS-Discovery, for finding devices and shares
+  - SSH, if it's running
+
+  Outgoing traffic isn't limited. It shows the rules and the networks it
+  found before turning anything on. If it picks the wrong network, set it
+  yourself: `FIREWALL_LAN_SUBNETS="192.168.1.0/24" ./arch-umbriel-postinstall.sh`.
+
+### Game streaming (Moonshine)
 
 [Moonshine](https://github.com/hgaiser/moonshine) streams to
 [Moonlight](https://moonlight-stream.org/) 6.0 or newer. Each stream runs in
@@ -178,16 +205,17 @@ its own headless session (a game or Steam Big Picture), not on your desktop,
 and your Steam games show up by themselves. It needs a GPU with Vulkan video
 encoding (AMD RDNA2 or newer, NVIDIA RTX, Intel Arc).
 
-The installer enables it to start at boot (`moonshine@$USER`, with
-lingering) and adds you to the `moonshine` and `input` groups; reboot once
+The script makes Moonshine start at boot (`moonshine@$USER`, with lingering)
+and adds you to the `moonshine` and `input` groups. Log out and back in once
 afterwards. To pair, add the PC in Moonlight and type the PIN it shows on the
 Clients page at http://localhost:47990. Settings are in
 `~/.config/moonshine/config.toml`.
 
 The control panel has no password, and anyone who can open it can run
-commands as you: keep it to your home network, or use a VPN to play away from
-home. If Sunshine was installed by an older version of this script, its
-service is turned off (same ports); the summary says how to remove it.
+commands as you. The firewall keeps it to your home network; to play away
+from home, use a VPN. If an older version of the installer set up Sunshine,
+its service is turned off, because it uses the same ports. The summary says
+how to remove it.
 
 ## Backups
 
