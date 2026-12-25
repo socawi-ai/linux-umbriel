@@ -195,6 +195,9 @@ widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-widget-000000000000000
     rotation = 0.0
     type = "clock"
 
+        [lockscreen_widgets.widget.lockscreen-widget-0000000000000001.settings]
+        background = false
+
 [notification]
 background_opacity = 0.48999998904764652
 
