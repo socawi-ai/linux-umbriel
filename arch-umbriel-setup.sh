@@ -92,6 +92,11 @@ HEROIC_PACKAGE="${HEROIC_PACKAGE:-heroic-games-launcher-bin}"
 # udev rules so game controllers other than Valve's work without root (AUR).
 INSTALL_GAME_DEVICES_UDEV="${INSTALL_GAME_DEVICES_UDEV:-1}"
 GAME_DEVICES_UDEV_PACKAGE="${GAME_DEVICES_UDEV_PACKAGE:-game-devices-udev}"
+# Boxflat: settings for Moza Racing wheels, pedals and other sim racing
+# gear (AUR, built from git by its author; it has no release package). Its
+# udev rules come with it.
+INSTALL_BOXFLAT="${INSTALL_BOXFLAT:-1}"
+BOXFLAT_PACKAGE="${BOXFLAT_PACKAGE:-boxflat-git}"
 ENABLE_LACT_SERVICE="${ENABLE_LACT_SERVICE:-1}"
 DISABLE_CONFLICTING_DISPLAY_MANAGERS="${DISABLE_CONFLICTING_DISPLAY_MANAGERS:-1}"
 
@@ -164,6 +169,7 @@ SETUP_FEATURES=(
   "mangohud|INSTALL_MANGOHUD|MangoHud overlay and GOverlay"
   "heroic|INSTALL_HEROIC|Heroic Games Launcher (AUR)"
   "controllers|INSTALL_GAME_DEVICES_UDEV|Game controller udev rules (AUR)"
+  "boxflat|INSTALL_BOXFLAT|Boxflat, Moza Racing gear settings (AUR)"
   "vscode|INSTALL_VSCODE|Visual Studio Code (AUR)"
   "godot|INSTALL_GODOT|Godot game engine"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
@@ -1194,6 +1200,18 @@ install_game_devices_udev() {
   fi
 }
 
+install_boxflat() {
+  [[ "$INSTALL_BOXFLAT" == "1" ]] || {
+    log "Boxflat installation is disabled."
+    return 0
+  }
+
+  log "Installing Boxflat ($BOXFLAT_PACKAGE) from the AUR."
+  if aur_install_optional "$BOXFLAT_PACKAGE"; then
+    record_change "Installed Boxflat ($BOXFLAT_PACKAGE); replug Moza devices to apply its udev rules."
+  fi
+}
+
 install_godot() {
   [[ "$INSTALL_GODOT" == "1" ]] || {
     log "Godot installation is disabled."
@@ -1712,6 +1730,7 @@ install_default_apps() {
   install_mangohud
   install_heroic
   install_game_devices_udev
+  install_boxflat
   install_vscode
   install_godot
   install_mcmojave_cursors

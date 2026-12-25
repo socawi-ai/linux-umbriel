@@ -63,7 +63,7 @@ configs and wallpapers.
 Optional, ticked by default:
 
 - Steam, gamescope, LACT, GameMode, MangoHud, Heroic Games Launcher (AUR),
-  game controller udev rules (AUR)
+  game controller udev rules (AUR), Boxflat for Moza Racing gear (AUR)
 - Godot
 - VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend,
   ProtonUp-Qt (AUR)
