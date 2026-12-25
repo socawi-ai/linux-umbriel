@@ -211,6 +211,16 @@ afterwards. To pair, add the PC in Moonlight and type the PIN it shows on the
 Clients page at http://localhost:47990. Settings are in
 `~/.config/moonshine/config.toml`.
 
+Steam runs only once per user, so a stream can't start Steam while it's open
+on your desktop. The script adds a `pre_command` to Moonshine's config (from
+Moonshine's own tips) that shuts the desktop Steam down first, both for the
+Steam Big Picture entry and for your Steam games. Save your game before you
+connect. Entries with a `profile` (their own Steam) or a `pre_command` of
+their own are left as they are, and the old config is kept beside it as
+`config.toml.bak-<time>`. Moonshine makes its config on its first start, so
+if it didn't start during the run, run the script again later. To skip this,
+run it with `MOONSHINE_CLOSE_DESKTOP_STEAM=0`.
+
 The control panel has no password, and anyone who can open it can run
 commands as you. The firewall keeps it to your home network; to play away
 from home, use a VPN. If an older version of the installer set up Sunshine,

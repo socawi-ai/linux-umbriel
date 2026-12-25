@@ -37,6 +37,13 @@ ENABLE_MOONSHINE_AUTOSTART="${ENABLE_MOONSHINE_AUTOSTART:-1}"
 # The Vulkan driver, picked from lspci: vulkan-radeon, vulkan-intel or
 # nvidia-utils. Or name the packages; "none" installs none.
 VULKAN_DRIVER_PACKAGES="${VULKAN_DRIVER_PACKAGES:-auto}"
+# Steam runs once per user: with Steam open on the desktop, a stream's
+# Steam launch goes to that one and the stream fails. This adds Moonshine's
+# recipe (its TIPS.md) to the config: a pre_command on the Steam
+# application and the Steam scanner's games that shuts the desktop Steam
+# down first. Entries with a profile (their own Steam) or a pre_command of
+# their own are left alone.
+MOONSHINE_CLOSE_DESKTOP_STEAM="${MOONSHINE_CLOSE_DESKTOP_STEAM:-1}"
 
 LSFG_VK_PACKAGES="${LSFG_VK_PACKAGES:-lsfg-vk lib32-lsfg-vk}"
 # vulkan-tools ships vkcube, to check the layer loads.
@@ -304,6 +311,58 @@ disable_old_sunshine() {
   SUNSHINE_PACKAGES_LEFT="${SUNSHINE_PACKAGES_LEFT% }"
 }
 
+# The pre_command Moonshine's TIPS.md gives: if Steam runs, shut it down and
+# wait up to 30 s for it to exit. One line, so it's added after a header.
+MOONSHINE_STEAM_PRE_COMMAND='pre_command = [["/usr/bin/bash", "-c", "if pgrep -x steam >/dev/null; then /usr/bin/steam -shutdown &>/dev/null; for i in $(seq 1 30); do ! pgrep -x steam >/dev/null && break; sleep 1; done; fi"]]'
+
+# Prints the config with the pre_command added to every Steam entry that
+# needs it: an [[application]] that runs Steam (steam_integration = true or
+# a steam:// command) and a [[application_scanner]] of type "steam", unless
+# it has a profile or a pre_command already. Tables are read whole, up to
+# the next header, before they're printed.
+add_steam_pre_command() {
+  awk -v line="$MOONSHINE_STEAM_PRE_COMMAND" '
+    function flush() {
+      if (header != "" && body !~ /(^|\n)[ \t]*(profile|pre_command)[ \t]*=/ &&
+          ((header ~ /^[ \t]*\[\[[ \t]*application[ \t]*\]\]/ &&
+            body ~ /(steam_integration[ \t]*=[ \t]*true|steam:\/\/)/) ||
+           (header ~ /^[ \t]*\[\[[ \t]*application_scanner[ \t]*\]\]/ &&
+            body ~ /(^|\n)[ \t]*type[ \t]*=[ \t]*"steam"/))) {
+        print header
+        print "# Shuts a desktop Steam down first (added by arch-umbriel-postinstall.sh)."
+        print line
+        printf "%s", body
+      } else {
+        if (header != "") print header
+        printf "%s", body
+      }
+      header = ""; body = ""
+    }
+    /^[ \t]*\[\[?[ \t]*[A-Za-z0-9_."-]+[ \t]*\]\]?[ \t]*(#.*)?$/ { flush(); header = $0; next }
+    { body = body $0 "\n" }
+    END { flush() }
+  ' "$1"
+}
+
+# Adds that pre_command to Moonshine's config, which Moonshine writes on its
+# first start, and restarts Moonshine to load it.
+configure_moonshine_steam() {
+  local config="$HOME/.config/moonshine/config.toml" new
+  [[ "$MOONSHINE_CLOSE_DESKTOP_STEAM" == "1" ]] || return 0
+  if [[ ! -f "$config" ]]; then
+    warn "Moonshine has no config yet (it makes one on its first start); re-run this script once it has started, so a desktop Steam gets closed before streaming Steam."
+    return 0
+  fi
+  new="$(add_steam_pre_command "$config")" || { warn "Could not read $config."; return 1; }
+  [[ "$new" == "$(<"$config")" ]] && return 0
+  cp -p -- "$config" "$config.bak-$TIMESTAMP" || { warn "Could not back up $config; it was not changed."; return 1; }
+  printf '%s\n' "$new" >"$config" || { warn "Could not write $config (the backup is $config.bak-$TIMESTAMP)."; return 1; }
+  record_change "Moonshine closes a desktop Steam before a stream starts Steam ($config; backup: $config.bak-$TIMESTAMP)."
+  if ((MOONSHINE_STARTED)); then
+    run_sudo systemctl restart "moonshine@$USER.service" || warn "Could not restart moonshine@$USER.service; the change applies at its next start."
+  fi
+}
+
 install_moonshine() {
   local -a drivers=()
   mapfile -t drivers < <(vulkan_driver_packages)
@@ -327,6 +386,7 @@ install_moonshine() {
 
   if [[ "$ENABLE_MOONSHINE_AUTOSTART" != "1" ]]; then
     log "Moonshine autostart is disabled."
+    configure_moonshine_steam || true
     return 0
   fi
   run_sudo loginctl enable-linger "$USER" || { warn "Could not enable lingering for $USER; Moonshine was not set to start at boot."; return 1; }
@@ -345,6 +405,7 @@ install_moonshine() {
   else
     warn "Moonshine did not start now; it starts at the next boot (check: journalctl -u moonshine@$USER)."
   fi
+  configure_moonshine_steam || true
 }
 
 install_lsfg_vk() {
@@ -477,6 +538,10 @@ print_summary() {
     printf '    the Clients page at http://localhost:47990. Steam games are listed by\n'
     printf '    themselves; other apps are added there too.\n'
     printf '  - The control panel has no password: keep it to your home network.\n'
+    if [[ "$MOONSHINE_CLOSE_DESKTOP_STEAM" == "1" ]]; then
+      printf '  - Streaming Steam (or a Steam game) closes Steam on the desktop first:\n'
+      printf '    Steam runs once per user. Save your game before you connect.\n'
+    fi
     if [[ -n "$SUNSHINE_PACKAGES_LEFT" ]]; then
       printf '  - Sunshine is still installed, with its service off. Remove it with:\n'
       printf '      paru -Rns %s\n' "$SUNSHINE_PACKAGES_LEFT"
