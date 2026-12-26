@@ -68,6 +68,18 @@ PROTON_MAIL_PACKAGE="${PROTON_MAIL_PACKAGE:-proton-mail-bin}"
 # Proton's official build, repackaged (AUR).
 INSTALL_PROTON_PASS="${INSTALL_PROTON_PASS:-1}"
 PROTON_PASS_PACKAGE="${PROTON_PASS_PACKAGE:-proton-pass-bin}"
+# The ArtCraft launcher, which installs and updates the Craft apps, from
+# ArtCraft's own signed pacman repository (their Arch instructions): their
+# signing key is added to pacman's keyring, checked against the fingerprint
+# below first, and an [artcraft] section is included from pacman.conf. The
+# launcher then updates with pacman -Syu, and the Craft apps install by
+# name (sudo pacman -S pdfcraft).
+INSTALL_ARTCRAFT_LAUNCHER="${INSTALL_ARTCRAFT_LAUNCHER:-1}"
+ARTCRAFT_LAUNCHER_PACKAGE="${ARTCRAFT_LAUNCHER_PACKAGE:-ai.storyteller.artcraft-launcher}"
+ARTCRAFT_KEY_URL="${ARTCRAFT_KEY_URL:-https://getartcraft.com/keys/artcraft.asc}"
+ARTCRAFT_KEY_FINGERPRINT="${ARTCRAFT_KEY_FINGERPRINT:-2B76741B414AAD6CD33E631213A005C0B9D7C3ED}"
+ARTCRAFT_REPO_SERVER="${ARTCRAFT_REPO_SERVER:-https://getartcraft.com/arch/\$arch}"
+ARTCRAFT_REPO_CONF="/etc/pacman.d/artcraft.conf"
 # Anycubic Slicer Next, for Anycubic 3D printers (AUR, prebuilt).
 INSTALL_ANYCUBIC_SLICER="${INSTALL_ANYCUBIC_SLICER:-1}"
 ANYCUBIC_SLICER_PACKAGE="${ANYCUBIC_SLICER_PACKAGE:-anycubicslicernext-bin}"
@@ -175,6 +187,7 @@ SETUP_FEATURES=(
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
   "protonpass|INSTALL_PROTON_PASS|Proton Pass (AUR)"
   "anycubic|INSTALL_ANYCUBIC_SLICER|Anycubic Slicer Next (AUR)"
+  "artcraft|INSTALL_ARTCRAFT_LAUNCHER|ArtCraft launcher (ArtCraft's pacman repo)"
   "localsend|INSTALL_LOCALSEND|LocalSend (AUR)"
   "protonupqt|INSTALL_PROTONUP_QT|ProtonUp-Qt (AUR)"
   "cursors|INSTALL_MCMOJAVE_CURSORS|McMojave cursors (AUR)"
@@ -1248,6 +1261,84 @@ install_proton_pass() {
   fi
 }
 
+# Adds ArtCraft's signing key to pacman's keyring and signs it locally, once
+# the downloaded key proves to be exactly the one ARTCRAFT_KEY_FINGERPRINT
+# names.
+import_artcraft_key() {
+  local key_file fingerprints
+  if run_sudo pacman-key --list-keys "$ARTCRAFT_KEY_FINGERPRINT" >/dev/null 2>&1; then
+    return 0
+  fi
+  key_file="$(mktemp)"
+  if ! curl -fsSL "$ARTCRAFT_KEY_URL" -o "$key_file"; then
+    rm -f "$key_file"
+    warn "Could not download ArtCraft's signing key from $ARTCRAFT_KEY_URL."
+    return 1
+  fi
+  # The primary keys' fingerprints (fpr right after a pub line).
+  fingerprints="$(gpg --batch --with-colons --show-keys "$key_file" 2>/dev/null |
+    awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }')"
+  if [[ "$fingerprints" != "$ARTCRAFT_KEY_FINGERPRINT" ]]; then
+    rm -f "$key_file"
+    warn "ArtCraft's signing key doesn't match the expected fingerprint $ARTCRAFT_KEY_FINGERPRINT (got: ${fingerprints:-none}); not trusting it."
+    return 1
+  fi
+  if ! run_sudo pacman-key --add "$key_file" || ! run_sudo pacman-key --lsign-key "$ARTCRAFT_KEY_FINGERPRINT"; then
+    rm -f "$key_file"
+    warn "Could not add ArtCraft's signing key to pacman's keyring."
+    return 1
+  fi
+  rm -f "$key_file"
+  record_change "Added ArtCraft's signing key ($ARTCRAFT_KEY_FINGERPRINT) to pacman's keyring."
+}
+
+artcraft_repo_included() {
+  grep -Fxq "Include = $ARTCRAFT_REPO_CONF" /etc/pacman.conf
+}
+
+# Takes the repository out of pacman.conf again, so a repository that
+# couldn't be used doesn't make every later pacman -Syu fail.
+remove_artcraft_repo() {
+  run_sudo sed -i "\\#^Include = $ARTCRAFT_REPO_CONF\$#d" /etc/pacman.conf || true
+  run_sudo rm -f "$ARTCRAFT_REPO_CONF" || true
+}
+
+install_artcraft_launcher() {
+  [[ "$INSTALL_ARTCRAFT_LAUNCHER" == "1" ]] || {
+    log "ArtCraft launcher installation is disabled."
+    return 0
+  }
+
+  local repo_was_there=0 args=(-Syu --needed)
+  artcraft_repo_included && [[ -f "$ARTCRAFT_REPO_CONF" ]] && repo_was_there=1
+  [[ "$ASSUME_YES" == "1" ]] && args+=(--noconfirm)
+
+  log "Installing the ArtCraft launcher from ArtCraft's pacman repository."
+  import_artcraft_key || return 0
+  # The repository file is written here rather than downloaded, so pacman.conf
+  # only ever includes what this script says.
+  write_system_file "$ARTCRAFT_REPO_CONF" <<EOF
+[artcraft]
+SigLevel = Required DatabaseRequired
+Server = $ARTCRAFT_REPO_SERVER
+EOF
+  if ! artcraft_repo_included; then
+    backup_system_path /etc/pacman.conf
+    printf '\nInclude = %s\n' "$ARTCRAFT_REPO_CONF" | run_sudo tee -a /etc/pacman.conf >/dev/null
+  fi
+
+  # The new repository syncs with a full upgrade, as Arch requires.
+  if run_sudo pacman "${args[@]}" "$ARTCRAFT_LAUNCHER_PACKAGE"; then
+    ((repo_was_there)) || record_change "Added ArtCraft's pacman repository ($ARTCRAFT_REPO_CONF, included from /etc/pacman.conf)."
+    record_change "Installed the ArtCraft launcher ($ARTCRAFT_LAUNCHER_PACKAGE); Craft apps install with it or with pacman, e.g. sudo pacman -S pdfcraft."
+  elif ((repo_was_there)); then
+    warn "Could not install $ARTCRAFT_LAUNCHER_PACKAGE from ArtCraft's repository."
+  else
+    remove_artcraft_repo
+    warn "Could not install the ArtCraft launcher from ArtCraft's repository; the repository was taken out of pacman.conf again."
+  fi
+}
+
 install_localsend() {
   [[ "$INSTALL_LOCALSEND" == "1" ]] || {
     log "LocalSend installation is disabled."
@@ -1737,6 +1828,7 @@ install_default_apps() {
   install_proton_mail
   install_proton_pass
   install_anycubic_slicer
+  install_artcraft_launcher
   install_localsend
   install_protonup_qt
   install_extra_aur_packages

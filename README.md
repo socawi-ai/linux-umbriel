@@ -67,6 +67,11 @@ Optional, ticked by default:
 - Godot
 - VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend,
   ProtonUp-Qt (AUR)
+- ArtCraft launcher, from ArtCraft's own signed pacman repository: the script
+  adds their signing key (after checking its fingerprint) and an `[artcraft]`
+  section to pacman, so the launcher updates with the system, and Craft apps
+  install from the launcher or with pacman (`sudo pacman -S pdfcraft`). If the
+  repository can't be reached during the install, it's taken out again.
 - McMojave cursors
 - Login screen (greetd + Noctalia Greeter)
 - Plymouth boot splash, watchdog warning fix
