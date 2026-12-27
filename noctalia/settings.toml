@@ -133,7 +133,7 @@ behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
     [idle.behavior.lock]
     action = "lock"
     enabled = true
-    timeout = 600.0
+    timeout = 300.0
 
     [idle.behavior.lock-and-suspend]
     action = "lock_and_suspend"
@@ -143,7 +143,7 @@ behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
     [idle.behavior.screen-off]
     action = "screen_off"
     enabled = true
-    timeout = 660.0
+    timeout = 360.0
 
 [lockscreen_widgets]
 enabled = true
@@ -270,7 +270,7 @@ settings_window_translucent = true
         variant = "destructive"
 
 [theme]
-pure_black_dark = true
+pure_black_dark = false
 source = "wallpaper"
 
     [theme.templates]
