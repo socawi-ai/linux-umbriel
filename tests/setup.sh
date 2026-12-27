@@ -7,6 +7,7 @@ source <(sed '/^main "\$@"$/d' arch-umbriel-setup.sh)
 trap - ERR
 # These settings are read by the sourced installer functions.
 export LIMINE_ENTRY_TOOL BACKUP_RUNS_TO_KEEP SETUP_MODE
+export INSTALL_STEAM ENABLE_GREETER_PASSWORDLESS_SYNC
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
