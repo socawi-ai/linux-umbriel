@@ -76,11 +76,11 @@ opacity = 1.0
 blur = false
 
 # ──────────────────────────────────────────────
-# Firefox
+# Zen and Firefox
 # ──────────────────────────────────────────────
 
 [[window_rule]]
-match.app_id = ['^firefox$', '^org[.]mozilla[.]firefox$', '^firefoxdeveloperedition$']
+match.app_id = ['^zen$', '^firefox$', '^org[.]mozilla[.]firefox$', '^firefoxdeveloperedition$']
 match.title = '^(Library|Downloads|Bibliotek|Hämtningar|Hämtade filer)$'
 default_floating = true
 

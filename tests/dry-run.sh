@@ -35,8 +35,8 @@ for profile in minimal desktop gaming personal; do
   [[ "$result" == *"Installation profile: $profile"* && "$result" == *'Preview complete'* ]] || fail "$profile preview"
   [[ "$result" == *snap-pac* && "$result" == *'greetd.service'* ]] || fail "system settings"
   case "$profile" in
-    minimal) [[ "$result" != *firefox* && "$result" != *bluetooth.service* ]] || fail minimal ;;
-    desktop) [[ "$result" == *firefox* && "$result" != *heroic-games* ]] || fail desktop ;;
+    minimal) [[ "$result" != *zen-browser-bin* && "$result" != *firefox* && "$result" != *bluetooth.service* ]] || fail minimal ;;
+    desktop) [[ "$result" == *zen-browser-bin* && "$result" == *firefox* && "$result" != *heroic-games* ]] || fail desktop ;;
     gaming) [[ "$result" == *lib32-test-driver* && "$result" == *heroic-games* && "$result" != *boxflat-git* ]] || fail gaming ;;
     personal) [[ "$result" == *boxflat-git* && "$result" == *artcraft-launcher* ]] || fail personal ;;
   esac

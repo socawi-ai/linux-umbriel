@@ -76,4 +76,18 @@ run_sudo() {
 SETUP_MODE=full
 prune_backup_runs
 [[ -d "$SYSTEM_BACKUP_ROOT" && ! -d "$tmp/system/20260101-000000" ]] || fail "system retention"
+(
+  HOME="$tmp/steam-home"
+  INSTALL_STEAM=1
+  vulkan_driver_packages() { echo lib32-vulkan-radeon; }
+  pacman_install_optional() { return 0; }
+  record_change() { :; }
+  log() { :; }
+  install_steam
+  registry="$HOME/.steam/registry.vdf"
+  [[ "$(grep -c '"language" "swedish"' "$registry")" == 2 ]] || fail "Steam language"
+  echo custom >"$registry"
+  install_steam
+  [[ "$(<"$registry")" == custom ]] || fail "Steam registry overwritten"
+)
 echo "Setup tests passed"

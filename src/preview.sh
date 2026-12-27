@@ -19,7 +19,7 @@ preview_steam() {
   else
     printf '  Vulkan driver selection pending GPU detection or pacman provider selection.\n'
   fi
-  printf '  pacman    steam (enable multilib before the system upgrade)\n'
+  printf '  pacman    steam (enable multilib before the system upgrade)\n  Set Swedish as the initial Steam language if ~/.steam/registry.vdf is absent.\n'
 }
 
 preview_lact() {

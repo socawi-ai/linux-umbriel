@@ -34,10 +34,17 @@ log is saved in your home folder.
 
 | Profile | Applications selected by default |
 | --- | --- |
-| `minimal` | Core desktop, terminal, audio, file manager and networking. Omits Firefox, Bluetooth, desktop utilities, power tools, video thumbnails, Git LFS and GitHub CLI. |
-| `desktop` | The full base package list, including Firefox, Bluetooth and desktop utilities. |
+| `minimal` | Core desktop, terminal, audio, file manager and networking. Omits Zen, Firefox, Bluetooth, desktop utilities, power tools, video thumbnails, Git LFS and GitHub CLI. |
+| `desktop` | Zen Browser plus the full base package list, including Firefox, Bluetooth and desktop utilities. |
 | `gaming` | Desktop plus Steam, gamescope, LACT, GameMode, MangoHud and GOverlay, Heroic, controller rules and ProtonUp-Qt. |
 | `personal` | Original defaults, including all optional applications. |
+
+Full setup installs Zen Browser (`zen-browser-bin` from the AUR) and sets
+it as the default for web links and HTML files when selected. Firefox stays
+installed on Desktop, Gaming and Personal. Deselect Zen or use `INSTALL_ZEN=0`
+to keep your browser defaults. Config-only updates change Super+B to launch
+`zen-browser` and leave package installation and browser associations alone.
+The shortcut requires Zen to be installed.
 
 **All four profiles keep login, boot splash, watchdog changes and snapshots
 selected by default.** Adjust these independently in the checklist. Profiles
@@ -205,6 +212,9 @@ Game streaming, frame generation and the firewall come afterwards, from
   `ASSUME_YES=0 PARU_REVIEW=1`.
 - The system is updated first (`pacman -Syu`). Steam's Vulkan driver is
   picked from your GPU. For NVIDIA, install the kernel module yourself.
+- When installing Steam, setup defaults the interface to Swedish (Svenska)
+  if `~/.steam/registry.vdf` is absent. Existing Steam settings are preserved.
+  You can change the language in Steam under Settings → Interface.
 - Desktop, Gaming and Personal include Bluetooth, power profiles, battery
   info and video thumbnails. All profiles support `.local` names. Luciole's Network
   view finds Windows and Samba PCs, and NAS boxes or Macs that announce
@@ -253,7 +263,7 @@ the repo to keep them, since the next config update overwrites it.
 | Keys | Action |
 | --- | --- |
 | `Mod+Return` / `Mod+Ctrl+Return` | Alacritty / Noctalia launcher |
-| `Mod+E` / `Mod+B` / `Mod+S` | Luciole / Firefox / Steam |
+| `Mod+E` / `Mod+B` / `Mod+S` | Luciole / Zen Browser / Steam |
 | `Mod+G` / `Mod+P` | Godot / Proton Mail |
 | `Mod+Q` | Close the window |
 | `Mod+Arrows` | Move focus |

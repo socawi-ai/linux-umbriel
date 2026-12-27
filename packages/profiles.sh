@@ -10,9 +10,10 @@ apply_profile() {
     enabled=0
     case "$SETUP_PROFILE" in
       personal) enabled=1 ;;
+      desktop) [[ "$tag" != zen ]] || enabled=1 ;;
       gaming)
         case "$tag" in
-          steam|gamescope|lact|gamemode|mangohud|heroic|controllers|protonupqt) enabled=1 ;;
+          zen|steam|gamescope|lact|gamemode|mangohud|heroic|controllers|protonupqt) enabled=1 ;;
         esac
         ;;
     esac

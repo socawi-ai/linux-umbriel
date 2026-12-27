@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+INSTALL_ZEN="${INSTALL_ZEN:-}"
 # Optional application defaults. The menu can change the switches before
 # install_default_apps runs. Package names remain environment overrides.
 # Micro-compositor Valve ships on the Steam Deck; lets Proton games run at a
@@ -47,6 +48,7 @@ install_default_apps() {
 # Use the same ordered rows for the read-only preview and the installer.
 visit_default_apps() {
   local action="$1"
+  "${action}_optional_app" aur "$INSTALL_ZEN" zen-browser-bin "Zen Browser (default browser)"
   "${action}_steam"
   "${action}_optional_app" pacman "$INSTALL_GAMESCOPE" gamescope "gamescope"
   "${action}_lact"

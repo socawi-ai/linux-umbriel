@@ -37,6 +37,20 @@ NOCTALIA_PACKAGE="${NOCTALIA_PACKAGE:-noctalia}"
 NOCTALIA_GREETER_PACKAGE="${NOCTALIA_GREETER_PACKAGE:-noctalia-greeter}"
 # The session the login screen starts (/usr/share/wayland-sessions/umbriel.desktop).
 DESKTOP_SESSION_NAME="${DESKTOP_SESSION_NAME:-umbriel}"
+configure_browser() {
+  [[ "$INSTALL_ZEN" == 1 ]] || return 0
+  if ! have_command zen-browser || [[ ! -f /usr/share/applications/zen.desktop ]]; then
+    warn "Zen Browser unavailable. Keeping the current default browser."
+    return 0
+  fi
+  if xdg-settings set default-web-browser zen.desktop &&
+     xdg-mime default zen.desktop text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https; then
+    record_change "Set Zen Browser as the default browser."
+  else
+    warn "Could not set all browser defaults. Select Zen Browser in your desktop settings."
+  fi
+}
+
 # Folders open in this app, and other apps' "show in folder" uses it.
 FILE_MANAGER_DESKTOP_ID="${FILE_MANAGER_DESKTOP_ID:-dev.noctalia.luciole.desktop}"
 ENABLE_GREETD="${ENABLE_GREETD:-1}"
@@ -144,6 +158,7 @@ PROGRESS_UI="${PROGRESS_UI:-1}"
 # core (Umbriel, Luciole, Noctalia, base packages, this repo's configs) is
 # always set up.
 SETUP_FEATURES=(
+  "zen|INSTALL_ZEN|Zen Browser (AUR, set as default browser)"
   "steam|INSTALL_STEAM|Steam (multilib) and its Vulkan driver"
   "gamescope|INSTALL_GAMESCOPE|gamescope (Valve's game compositor)"
   "lact|INSTALL_LACT|LACT (GPU control, lactd service)"
@@ -562,7 +577,7 @@ choose_profile() {
       "$menu_height" "$menu_width" "$menu_list_height" \
       personal "All apps and tools (original defaults)" \
       minimal "Core desktop without browser or Bluetooth" \
-      desktop "Core plus Firefox, Bluetooth and desktop utilities" \
+      desktop "Core plus Zen, Firefox, Bluetooth and desktop utilities" \
       gaming "Desktop plus Steam and gaming tools")"; then
     log "Profile selection cancelled."
     exit 0
@@ -994,6 +1009,39 @@ EOF
   fi
 }
 
+# Seed only the two language entries Steam saves under HKCU on Linux.
+seed_steam_language() {
+  local registry="$HOME/.steam/registry.vdf"
+  [[ ! -e "$registry" && ! -L "$registry" ]] || return 0
+  if mkdir -p "$HOME/.steam" && (umask 077; set -C; cat >"$registry" <<'VDF'
+"Registry"
+{
+    "HKCU"
+    {
+        "Software"
+        {
+            "Valve"
+            {
+                "Steam"
+                {
+                    "language" "swedish"
+                }
+                "Steamsteamglobal"
+                {
+                    "language" "swedish"
+                }
+            }
+        }
+    }
+}
+VDF
+  ); then
+    record_change "Set Swedish as Steam's initial interface language."
+  else
+    warn "Could not set Steam's initial language. Select Svenska in Steam settings."
+  fi
+}
+
 install_steam() {
   [[ "$INSTALL_STEAM" == "1" ]] || {
     log "Steam installation is disabled."
@@ -1021,6 +1069,7 @@ install_steam() {
   log "Installing Steam from multilib."
   if pacman_install_optional steam; then
     record_change "Installed Steam."
+    seed_steam_language
   fi
 }
 
@@ -2734,6 +2783,7 @@ main() {
   configure_user_environment
   configure_gtk_dark_mode
   configure_file_manager
+  configure_browser
 
   section "Greeter"
   configure_noctalia_greeter
@@ -2769,7 +2819,7 @@ preview_steam() {
   else
     printf '  Vulkan driver selection pending GPU detection or pacman provider selection.\n'
   fi
-  printf '  pacman    steam (enable multilib before the system upgrade)\n'
+  printf '  pacman    steam (enable multilib before the system upgrade)\n  Set Swedish as the initial Steam language if ~/.steam/registry.vdf is absent.\n'
 }
 
 preview_lact() {
@@ -3270,6 +3320,7 @@ BASE_PACKAGES=(
 )
 
 # packages/apps.sh
+INSTALL_ZEN="${INSTALL_ZEN:-}"
 # Optional application defaults. The menu can change the switches before
 # install_default_apps runs. Package names remain environment overrides.
 # Micro-compositor Valve ships on the Steam Deck; lets Proton games run at a
@@ -3318,6 +3369,7 @@ install_default_apps() {
 # Use the same ordered rows for the read-only preview and the installer.
 visit_default_apps() {
   local action="$1"
+  "${action}_optional_app" aur "$INSTALL_ZEN" zen-browser-bin "Zen Browser (default browser)"
   "${action}_steam"
   "${action}_optional_app" pacman "$INSTALL_GAMESCOPE" gamescope "gamescope"
   "${action}_lact"
@@ -3352,9 +3404,10 @@ apply_profile() {
     enabled=0
     case "$SETUP_PROFILE" in
       personal) enabled=1 ;;
+      desktop) [[ "$tag" != zen ]] || enabled=1 ;;
       gaming)
         case "$tag" in
-          steam|gamescope|lact|gamemode|mangohud|heroic|controllers|protonupqt) enabled=1 ;;
+          zen|steam|gamescope|lact|gamemode|mangohud|heroic|controllers|protonupqt) enabled=1 ;;
         esac
         ;;
     esac

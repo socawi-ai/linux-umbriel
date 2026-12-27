@@ -42,8 +42,9 @@ for profile in personal minimal desktop gaming; do
       fi
     done
     case "$profile" in
-      personal) [[ "${#selected[@]}" == 17 ]] || fail "original defaults changed" ;;
-      gaming) [[ "${selected[*]}" == 'steam gamescope lact gamemode mangohud heroic controllers protonupqt' ]] || fail "gaming apps" ;;
+      personal) [[ "${#selected[@]}" == 18 ]] || fail "original defaults changed" ;;
+      desktop) [[ "${selected[*]}" == zen ]] || fail "desktop apps" ;;
+      gaming) [[ "${selected[*]}" == 'zen steam gamescope lact gamemode mangohud heroic controllers protonupqt' ]] || fail "gaming apps" ;;
       *) [[ "${#selected[@]}" == 0 ]] || fail "$profile apps" ;;
     esac
     services_seen="" packages_seen=""

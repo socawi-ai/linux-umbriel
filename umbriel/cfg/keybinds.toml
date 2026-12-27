@@ -13,7 +13,7 @@
 # ─── Applications ───
 "Mod+Return" = { action = "spawn alacritty", repeat = false }
 "Mod+Ctrl+Return" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
-"Mod+B" = { action = "spawn firefox", repeat = false }
+"Mod+B" = { action = "spawn zen-browser", repeat = false }
 "Mod+S" = { action = "spawn steam", repeat = false }
 "Mod+G" = { action = "spawn godot", repeat = false }
 "Mod+P" = { action = "spawn proton-mail", repeat = false }

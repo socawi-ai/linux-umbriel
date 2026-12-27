@@ -19,7 +19,7 @@ echo '/Arch Linux' >"$tmp/limine.conf"
 source packages/base.sh
 printf '%s\n' "${BASE_PACKAGES[@]}" umbriel xdg-desktop-portal-umbriel luciole noctalia \
   steam gamescope lact gamemode lib32-gamemode mangohud goverlay lib32-mangohud \
-  heroic-games-launcher-bin game-devices-udev protonup-qt test-driver >"$tmp/packages"
+  zen-browser-bin heroic-games-launcher-bin game-devices-udev protonup-qt test-driver >"$tmp/packages"
 cat >"$tmp/bin/query" <<'SH'
 #!/usr/bin/env bash
 cmd="${0##*/}"
