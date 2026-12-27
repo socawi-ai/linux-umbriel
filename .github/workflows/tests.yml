@@ -1,0 +1,38 @@
+name: Installer tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check Bash syntax and run ShellCheck
+        run: |
+          scripts=(arch-umbriel-*.sh src/*.sh lib/*.sh packages/*.sh tools/*.sh tests/*.sh)
+          for script in "${scripts[@]}"; do
+            bash -n "$script"
+          done
+          shellcheck -S warning "${scripts[@]}"
+
+      - name: Run installer tests
+        run: |
+          python3 -I -c 'import tomllib'
+          for suite in tests/*.sh; do
+            echo "::group::$suite"
+            bash "$suite"
+            echo "::endgroup::"
+          done

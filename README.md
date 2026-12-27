@@ -25,13 +25,105 @@ cd linux-umbriel
 ./arch-umbriel-setup.sh
 ```
 
-A menu asks for a full install or a config update. Then you tick the
-optional features and confirm. Nothing changes before you confirm. While it
-runs, the log scrolls in the terminal with a progress bar at the bottom. A
-copy of the log is saved in your home folder.
+Choose a full install or a config update. A full install lets you choose
+an application profile, adjust the checklist and confirm. If needed, the
+installer installs `libnewt` for the menus first. A copy of the installation
+log is saved in your home folder.
 
-Unattended, with the defaults: `ASSUME_YES=1 ./arch-umbriel-setup.sh --no-menu`.
-Every setting is an environment variable at the top of the script.
+### Installation profiles
+
+| Profile | Applications selected by default |
+| --- | --- |
+| `minimal` | Core desktop, terminal, audio, file manager and networking. Omits Firefox, Bluetooth, desktop utilities, power tools, video thumbnails, Git LFS and GitHub CLI. |
+| `desktop` | The full base package list, including Firefox, Bluetooth and desktop utilities. |
+| `gaming` | Desktop plus Steam, gamescope, LACT, GameMode, MangoHud and GOverlay, Heroic, controller rules and ProtonUp-Qt. |
+| `personal` | Original defaults, including all optional applications. |
+
+**All four profiles keep login, boot splash, watchdog changes and snapshots
+selected by default.** Adjust these independently in the checklist. Profiles
+apply to the full setup only. Switching profiles leaves previously installed
+software in place. The post-install streaming and firewall menu is separate.
+
+### Preview before installing
+
+```bash
+./arch-umbriel-setup.sh --dry-run --profile gaming
+INSTALL_GODOT=1 ./arch-umbriel-setup.sh --dry-run --profile desktop
+./arch-umbriel-setup.sh --dry-run --configs-only
+```
+
+`--dry-run` skips menus and prints the plan to the terminal. It works outside
+Arch and requires no sudo. It creates no setup log, downloads or backups.
+The default profile is `personal`.
+
+The preview lists requested packages, services, boot changes and configuration
+destinations. It uses the current machine for GPU and filesystem detection.
+It does not resolve dependencies, check installed versions, validate boot
+entries or stage files for a content comparison. A standalone preview
+reports where it would fetch the configuration repository.
+
+### Run a full install
+
+Choose a profile directly and review its checklist:
+
+```bash
+./arch-umbriel-setup.sh --profile gaming
+```
+
+With `--no-menu`, the default is `personal`. The command-line profile
+overrides `SETUP_PROFILE`. Explicit feature settings override profile
+defaults, and the interactive checklist has the final say. For example,
+to add Godot to Desktop without the menu, run
+
+```bash
+SETUP_PROFILE=desktop INSTALL_GODOT=1 ./arch-umbriel-setup.sh --no-menu
+```
+
+Use environment variables for one-off changes. For example, to skip Godot
+and add two official packages with the rest of the defaults:
+
+```bash
+INSTALL_GODOT=0 EXTRA_PACMAN_PACKAGES="ripgrep jq" ./arch-umbriel-setup.sh --no-menu
+```
+
+`EXTRA_AUR_PACKAGES` accepts a space-separated list too. These options work
+with a standalone download and require no rebuild.
+
+**If a required boot rebuild fails, do not reboot.** Setup stops and prints
+the log path and the rebuild command. Fix the reported problem and run that
+command successfully before resuming setup. A rerun alone can skip the
+rebuild if the configuration files already match.
+
+## Verify an installation
+
+Run verification as the desktop user. It skips menus, logging, sudo, downloads
+and installation. Choose the same profile and feature overrides you used for
+setup. The installer does not save previous checklist choices.
+
+```bash
+./arch-umbriel-setup.sh --verify
+./arch-umbriel-setup.sh --verify --profile gaming
+INSTALL_GODOT=0 ./arch-umbriel-setup.sh --verify --profile personal
+./arch-umbriel-setup.sh --verify --configs-only
+```
+
+Full verification defaults to Personal. It checks the local pacman database,
+selected applications, Steam's Vulkan driver packages, service enablement
+and failure state, PipeWire, login configuration and readable Limine and
+snapshot settings. These checks cannot prove that the machine will boot
+or that a snapshot can be restored.
+
+Both modes check the installed configuration files, required Umbriel includes
+and wallpapers. TOML syntax checks use Python's `tomllib` when available.
+The verifier runs installed application validators and checks wallpaper
+contents against the installed checksum cache. Without that cache, it checks
+file presence against a local archive when available.
+
+**Exit status** is 1 for failed checks and 0 if there are no failures.
+Review warnings even on success. A missing validator, unavailable desktop
+session or restricted EFI directory can leave a check incomplete. Verification
+reports problems without repairing them. Use `--dry-run` separately to
+preview an install.
 
 ## Update
 
@@ -53,14 +145,39 @@ in the folder you run it from, so your own edits there are deployed too.
 | `noctalia/settings.toml` | `~/.local/state/noctalia/settings.toml` |
 | `wallpapers/wallpapers.tar.xz` | `~/Pictures/wallpapers` |
 
+### How updates work
+
+Both installation modes prepare the five groups above in a temporary
+directory. The installer generates the cursor and wallpaper settings and
+checks the configured wallpaper before replacing files. It checks TOML
+syntax and required Umbriel includes when Python's `tomllib` is available.
+It also runs the Umbriel, Luciole and Noctalia validators when installed.
+A failed check stops deployment.
+
+Only files whose contents changed are replaced and backed up. New files
+need no backup. Local monitor settings, shader files and unrelated files
+stay in place. Files removed from the repo also stay on disk. Managed
+destinations must be regular files under your home directory. A symlink
+at a managed file path stops the update.
+
+The first run extracts the wallpaper archive and caches SHA-256 checksums
+in `~/.cache/arch-umbriel-setup/wallpapers.sha256`. Later runs skip
+extraction when the archive and installed images still match. If an image
+is missing or damaged, the installer extracts the archive again and
+repairs only the affected files.
+
+If a file replacement fails, the installer tries to restore the previous
+files and remove files it just added. This covers the five groups above.
+It cannot undo package installs, plugin downloads or a power loss.
+See [Backups](#backups) for recovery copies.
+
 ## What it installs
 
-Always: Umbriel and its portal, Noctalia, Luciole (also the file chooser and
-"show in folder" app), Alacritty with Fish, Firefox, PipeWire, GNOME Keyring
-(unlocked at login), ddcutil (monitor brightness over DDC/CI), and this repo's
-configs and wallpapers.
+Every full install includes Umbriel and its portal, Noctalia, Luciole
+(also the file chooser and "show in folder" app), Alacritty with Fish,
+PipeWire, GNOME Keyring, ddcutil and this repo's configs and wallpapers.
 
-Optional, ticked by default:
+Personal preselects these optional features:
 
 - Steam, gamescope, LACT, GameMode, MangoHud, Heroic Games Launcher (AUR),
   game controller udev rules (AUR), Boxflat for Moza Racing gear (AUR)
@@ -88,8 +205,8 @@ Game streaming, frame generation and the firewall come afterwards, from
   `ASSUME_YES=0 PARU_REVIEW=1`.
 - The system is updated first (`pacman -Syu`). Steam's Vulkan driver is
   picked from your GPU. For NVIDIA, install the kernel module yourself.
-- It adds what a desktop expects: Bluetooth, power profiles, battery info,
-  video thumbnails, and `.local` names on your network. Luciole's Network
+- Desktop, Gaming and Personal include Bluetooth, power profiles, battery
+  info and video thumbnails. All profiles support `.local` names. Luciole's Network
   view finds Windows and Samba PCs, and NAS boxes or Macs that announce
   themselves over mDNS (gvfs-smb, gvfs-dnssd, Avahi).
   Networking is left to your Arch install.
@@ -183,24 +300,39 @@ cd linux-umbriel
 ./arch-umbriel-postinstall.sh
 ```
 
-A checklist picks the steps, all ticked by default. The script is safe to run
-again, for example after installing an app the firewall should let in.
+Moonshine, lsfg-vk and UFW are selected by default. Browser access is off.
+Moonshine installs with the GPU's Vulkan driver. Frame generation with
+lsfg-vk is useful if you own Lossless Scaling on Steam.
 
-- **Moonshine game streaming** (AUR). It installs your GPU's Vulkan driver
-  too and starts Moonshine at boot.
-- **lsfg-vk frame generation** (AUR). It's only useful if you own Lossless
-  Scaling on Steam.
-- **Firewall** (ufw). Incoming connections are allowed only from your home
-  network, and only to what your installed apps need:
-  - Moonshine
-  - LocalSend
-  - Steam Remote Play
-  - mDNS and WS-Discovery, for finding devices and shares
-  - SSH, if it's running
+### Firewall and trusted networks
 
-  Outgoing traffic isn't limited. It shows the rules and the networks it
-  found before turning anything on. If it picks the wrong network, set it
-  yourself: `FIREWALL_LAN_SUBNETS="192.168.1.0/24" ./arch-umbriel-postinstall.sh`.
+Run setup at the local console. It refuses to change UFW over SSH. After
+package installation, review the detected IPv4 networks, services and rule
+changes. Confirm only networks you trust. Pressing Enter declines.
+The rules match source addresses across interfaces. A different Wi-Fi
+network can reuse the same addresses.
+
+UFW defaults to denying incoming and allowing outgoing traffic. The script
+adds rules for discovery, selected Moonshine streaming, installed LocalSend
+and Steam, and SSH when enabled or active. Reruns remove obsolete rules
+with the installer's `umbriel: ` comment prefix, including old browser and
+IPv6 link-local rules. Deselecting Moonshine removes its managed rules.
+Other rules remain and may allow additional traffic. Check them with
+`sudo ufw status verbose`.
+
+For unattended setup, explicitly supply trusted networks. Replace the
+example with your own network. Multiple networks are separated by spaces.
+
+```bash
+FIREWALL_LAN_SUBNETS="192.168.1.0/24" ./arch-umbriel-postinstall.sh --no-menu
+```
+
+The installer verifies UFW is active, enabled at boot and has the expected
+defaults and saved rules before enabling or starting Moonshine. Declining
+or failing firewall setup returns an error. Previously running services
+remain untouched and partial firewall changes may remain. To install
+without starting Moonshine or managing UFW, set both
+`ENABLE_MOONSHINE_AUTOSTART=0` and `CONFIGURE_FIREWALL=0`.
 
 ### Game streaming (Moonshine)
 
@@ -226,11 +358,16 @@ their own are left as they are, and the old config is kept beside it as
 if it didn't start during the run, run the script again later. To skip this,
 run it with `MOONSHINE_CLOSE_DESKTOP_STEAM=0`.
 
-The control panel has no password, and anyone who can open it can run
-commands as you. The firewall keeps it to your home network; to play away
-from home, use a VPN. If an older version of the installer set up Sunshine,
-its service is turned off, because it uses the same ports. The summary says
-how to remove it.
+[Moonshine's control panel](https://github.com/hgaiser/moonshine#control-panel)
+defaults to localhost. It has no password and anyone with access can run
+commands as you. Regular Moonlight streaming needs no remote panel access.
+The optional browser checkbox (`ALLOW_MOONSHINE_BROWSER=1`) opens TCP and
+UDP port 47990 through UFW for the trusted networks. Browser access shares
+the panel port and also requires Moonshine's own UI allowlist. The installer
+leaves that allowlist unchanged. Use a VPN for streaming away from home.
+
+Before starting Moonshine, the script tries to disable the older Sunshine
+user service because it uses the same ports.
 
 ## Backups
 
@@ -240,7 +377,48 @@ the run's start time:
 - `~/.local/share/arch-umbriel-setup/backups/` for your files
 - `/var/backups/arch-umbriel-setup/` for system files
 
-Only the newest 5 runs are kept.
+The installer keeps the newest 5 backup folders in each location. Unchanged
+config-only runs create no backup folder. Config-only updates prune user
+backups only.
+
+## Developing the installers
+
+The two executable scripts at the repository root are ready to use. Each
+also runs on its own without the source directories.
+
+Edit `src/setup.sh` or `src/postinstall.sh` for installer-specific behavior.
+The setup preview lives in `src/preview.sh` and verification in `src/verify.sh`.
+Shared functions live in `lib/`. For persistent changes to the setup packages:
+
+- Edit [packages/base.sh](packages/base.sh) for the base pacman list.
+- Edit [packages/profiles.sh](packages/profiles.sh) for application presets and Minimal exclusions.
+- Edit [packages/apps.sh](packages/apps.sh) for package names and
+  installation order. Ordinary apps share a row for installation and preview. Features
+  with extra steps, such as selecting Steam drivers, keep their own functions
+  in `src/setup.sh`. The menu entries live in `SETUP_FEATURES` there.
+
+Rebuild after editing `src/`, `lib/` or `packages/` and include the generated
+scripts with the source changes. The build uses `cmp` from `diffutils`.
+
+```bash
+./tools/build.sh
+./tools/build.sh --check
+bash tests/build.sh
+bash tests/packages.sh
+bash tests/profiles.sh
+bash tests/dry-run.sh
+bash tests/verify.sh
+bash tests/setup.sh
+bash tests/configs.sh
+bash tests/postinstall.sh
+```
+
+`--check` reports stale or missing installers without replacing them.
+
+The [Installer tests workflow](.github/workflows/tests.yml) runs on pushes and
+pull requests. You can also start it manually from the Actions tab. It checks
+Bash syntax, runs ShellCheck at warning level and executes every script in
+`tests/*.sh`. See [AGENTS.md](AGENTS.md) for the local checks.
 
 ## License
 
