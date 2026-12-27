@@ -158,11 +158,11 @@ widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-widget-000000000000000
     [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
     box_height = 196.0
     box_width = 810.0
-    cx = 1720.0
+    cx = 1280.0
     cy = 1258.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "login_box"
 
@@ -187,11 +187,11 @@ widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-widget-000000000000000
     [lockscreen_widgets.widget.lockscreen-widget-0000000000000001]
     box_height = 512.0
     box_width = 752.0
-    cx = 1720.0
+    cx = 1280.0
     cy = 368.0
     output = "DP-1"
     placement_height = 1440.0
-    placement_width = 3440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "clock"
 

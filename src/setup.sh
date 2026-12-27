@@ -1677,6 +1677,19 @@ enable_noctalia_plugins() {
   done
 }
 
+# Use the connector reported by DRM before the first Umbriel session.
+odyssey_connector() {
+  local connector
+  for connector in /sys/class/drm/card*-*; do
+    [[ -r "$connector/status" && -r "$connector/edid" ]] || continue
+    [[ "$(<"$connector/status")" == connected ]] || continue
+    grep -aFq 'Odyssey G73SH' "$connector/edid" || continue
+    printf '%s\n' "${connector#*/card*-}"
+    return 0
+  done
+  return 1
+}
+
 # Validate with this machine's optional inputs. The planner only installs
 # regular files, so these temporary links never replace local settings.
 stage_machine_settings() {
@@ -1687,6 +1700,20 @@ stage_machine_settings() {
     rm -rf -- "${dir:?}/$path"
     ln -s "$HOME/.config/umbriel/$path" "$dir/$path"
   done
+
+  local output
+  for path in cfg/machine.toml outputs.toml; do
+    [[ ! -e "$dir/$path" && ! -L "$dir/$path" && ! -L "$HOME/.config/umbriel/$path" ]] || return 0
+  done
+  output="$(odyssey_connector)" || return 0
+  cat >"$dir/outputs.toml" <<EOF
+[output."$output"]
+mode = "3840x2160@164.989"
+position = [0, 0]
+scale = 1.5
+hdr = "off"
+sdr_white = 1000
+EOF
 }
 
 cursor_theme_installed() {

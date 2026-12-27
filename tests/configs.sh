@@ -26,11 +26,12 @@ deploy() {
     sudo() { touch "$HOME/sudo"; exit 1; }
     hide_qt_tool_launchers() { :; }
     enable_noctalia_plugins() { :; }
+    odyssey_connector() { echo DP-3; }
     detect_connected_outputs() { :; }
     noctalia() { [[ "$1 $2" == "config validate" && "$3" == "$TMPDIR/"* ]] && grep -q "wallpaper.default" "$3"; }
     luciole() { [[ "$1 $2" == "config validate" && "$3" == "$TMPDIR/"* ]]; }
     umbriel() {
-      [[ "$4" == "$TMPDIR/"* && -f "${4%/*}/cfg/machine.toml" && "$SCENARIO" != reject ]]
+      [[ "$4" == "$TMPDIR/"* && ( -f "${4%/*}/cfg/machine.toml" || -f "${4%/*}/outputs.toml" ) && "$SCENARIO" != reject ]]
     }
     mv() {
       if [[ "$SCENARIO" == rollback && "${!#}" == "$HOME/.config/luciole/config.toml" && "$*" == */new\ * ]]; then
@@ -94,6 +95,16 @@ deploy loose || fail "loose wallpapers"
 [[ "$(<"$pictures/first.jpg")" == loose ]] || fail "loose image missing"
 mv "$tmp/saved.tar.xz" "$archive"
 deploy restored || fail "restore archive"
+display="$HOME/.config/umbriel/outputs.toml"
+mv "$display" "$tmp/old-display"
+deploy manual || fail "manual monitor settings"
+[[ ! -e "$display" ]] || fail "overrode manual monitor settings"
+mv "$HOME/.config/umbriel/cfg/machine.toml" "$tmp/manual"
+deploy samsung || fail "Samsung defaults"
+grep -Fxq '[output."DP-3"]' "$display" && grep -Fxq 'scale = 1.5' "$display" || fail "wrong Samsung defaults"
+echo '# customized' >"$display"
+deploy custom || fail "custom display"
+[[ "$(<"$display")" == '# customized' ]] || fail "reset display"
 echo broken >"$archive"
 if deploy corrupt; then fail "corrupt archive accepted"; fi
 [[ "$(<"$pictures/first.jpg")" == updated && ! -e "$HOME/sudo" ]] || fail "corrupt archive or sudo"

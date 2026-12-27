@@ -125,6 +125,7 @@ preview_configs() {
   printf '  %s\n' "$HOME/.config/alacritty" "$HOME/.config/umbriel" \
     "$HOME/.config/luciole/config.toml" "$HOME/$NOCTALIA_CONFIG_RELATIVE_DIR/$NOCTALIA_CONFIG_FILE" \
     "$(localized_pictures_dir)/$WALLPAPER_SUBDIR"
+  printf '  Set Odyssey G73SH defaults (4K, 165 Hz, 150%%) if connected without local display settings.\n'
   printf '  Stage and validate during installation. Back up changed files and preserve local monitor and shader settings.\n'
   printf '  Enable configured Noctalia plugins when running and hide installed Qt tool launchers.\n'
   printf '  User backups    %s\n' "$USER_BACKUP_ROOT"

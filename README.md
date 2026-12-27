@@ -273,10 +273,13 @@ the repo to keep them, since the next config update overwrites it.
 
 ## Adapting it to your machine
 
-- **Monitors:** the repo names no monitor, so Umbriel turns on every monitor
-  in its preferred mode at scale 1, left to right. That mode is often 60 Hz,
-  so set refresh rate, scale, position and VRR in a file of your own (the
-  installer keeps it):
+- **Monitors** use their preferred mode at scale 1 by default. When setup
+  detects a connected Samsung Odyssey G73SH and neither `cfg/machine.toml`
+  nor `outputs.toml` exists, it creates `~/.config/umbriel/outputs.toml`
+  for the detected connector at 3840×2160, 164.989 Hz, 150% scaling,
+  position (0, 0), HDR off and SDR white 1000. If you move the monitor to
+  another port, update the connector in that file.
+  To configure monitors manually on a machine without `outputs.toml`, run
   ```bash
   cp ~/.config/umbriel/machine.example.toml ~/.config/umbriel/cfg/machine.toml
   ```
@@ -287,8 +290,14 @@ the repo to keep them, since the next config update overwrites it.
   Or use the Umbriel Displays widget in the bar. It saves to
   `~/.config/umbriel/outputs.toml`, which the installer also keeps. Set each
   monitor in one of the two files, not both.
+- **XWayland games** can use the native resolution even with desktop scaling
+  enabled. For example, a 4K monitor at 150% scaling keeps a 2560x1440
+  desktop while games can use 3840x2160. Some X11 apps may appear smaller.
+  To restore scaled X11 output, set `xwayland_native_resolution = false`
+  in `~/.config/umbriel/cfg/general.toml`.
 - **Lock screen:** the clock and login box in `noctalia/settings.toml` are
-  placed for a 3440x1440 monitor on DP-1. Move them in Noctalia's settings if
+  centered on DP-1 for a 2560x1440 logical desktop (3840x2160 at 150%
+  scaling). Move them in Noctalia’s settings if
   yours differs.
 - **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
