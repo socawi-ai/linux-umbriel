@@ -197,12 +197,24 @@ Personal preselects these optional features:
   install from the launcher or with pacman (`sudo pacman -S pdfcraft`). If the
   repository can't be reached during the install, it's taken out again.
 - McMojave cursors
-- Login screen (greetd + Noctalia Greeter)
+- Login screen (greetd + Noctalia Greeter) with passwordless appearance sync
 - Plymouth boot splash, watchdog warning fix
 - Btrfs snapshots in the boot menu
 
 Game streaming, frame generation and the firewall come afterwards, from
 [the post-install script](#after-the-first-reboot).
+
+### Greeter appearance sync
+
+Full setup with the login screen selected runs
+`sudo noctalia-greeter passwordless-sync enable "$(id -un)"`. The shipped
+Noctalia settings already enable Auto-Sync. The permission covers appearance
+changes from your active local session. Login still requires authentication.
+
+Set `ENABLE_GREETER_PASSWORDLESS_SYNC=0` to skip this step and leave existing
+permissions unchanged. To revoke the permission, run
+`sudo noctalia-greeter passwordless-sync disable "$(id -un)"` and use the
+opt-out on future full installs. Config-only updates leave permissions alone.
 
 ### Notes
 

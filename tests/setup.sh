@@ -90,4 +90,21 @@ prune_backup_runs
   install_steam
   [[ "$(<"$registry")" == custom ]] || fail "Steam registry overwritten"
 )
+(
+  called=""
+  run_sudo() { called="$*"; return "$result"; }
+  result=0
+  record_change() { :; }
+  ENABLE_GREETER_PASSWORDLESS_SYNC=0
+  configure_greeter_sync
+  [[ -z "$called" ]] || fail "greeter sync opt-out"
+  ENABLE_GREETER_PASSWORDLESS_SYNC=1
+  configure_greeter_sync
+  [[ "$called" == "noctalia-greeter passwordless-sync enable $(id -un)" ]] || fail "greeter sync account"
+  result=1
+  warn() { warned=1; }
+  warned=0
+  configure_greeter_sync
+  [[ "$warned" == 1 ]] || fail "greeter sync failure"
+)
 echo "Setup tests passed"

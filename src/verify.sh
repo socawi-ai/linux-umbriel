@@ -120,6 +120,17 @@ verify_system() {
   if [[ "$ENABLE_GREETD" == 1 ]]; then
     verify_packages "Login screen" "$NOCTALIA_GREETER_PACKAGE" greetd
     verify_service greetd.service
+    if [[ "$ENABLE_GREETER_PASSWORDLESS_SYNC" == 1 ]]; then
+      if state="$(noctalia-greeter passwordless-sync status "$(id -un)" 2>&1)"; then
+        if [[ "$state" == *"not enabled"* ]]; then
+          verify_result warn "Greeter sync" "$state"
+        else
+          verify_result pass "Greeter sync" "$state"
+        fi
+      else
+        verify_result warn "Greeter sync" "Cannot confirm passwordless sync. $state"
+      fi
+    fi
     verify_login /etc/greetd/config.toml /etc/pam.d/greetd "/usr/share/wayland-sessions/$DESKTOP_SESSION_NAME.desktop"
   fi
 }

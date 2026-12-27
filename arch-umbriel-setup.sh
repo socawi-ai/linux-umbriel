@@ -54,6 +54,7 @@ configure_browser() {
 # Folders open in this app, and other apps' "show in folder" uses it.
 FILE_MANAGER_DESKTOP_ID="${FILE_MANAGER_DESKTOP_ID:-dev.noctalia.luciole.desktop}"
 ENABLE_GREETD="${ENABLE_GREETD:-1}"
+ENABLE_GREETER_PASSWORDLESS_SYNC="${ENABLE_GREETER_PASSWORDLESS_SYNC:-1}"
 
 # AUR packages are installed with paru, which is bootstrapped from the AUR
 # itself (PARU_PACKAGE, built with makepkg) when it's missing. paru-bin is
@@ -176,7 +177,7 @@ SETUP_FEATURES=(
   "localsend|INSTALL_LOCALSEND|LocalSend (AUR)"
   "protonupqt|INSTALL_PROTONUP_QT|ProtonUp-Qt (AUR)"
   "cursors|INSTALL_MCMOJAVE_CURSORS|McMojave cursors (AUR)"
-  "greeter|ENABLE_GREETD|Login screen (greetd + Noctalia Greeter)"
+  "greeter|ENABLE_GREETD|Noctalia Greeter (greetd, appearance sync)"
   "plymouth|CONFIGURE_PLYMOUTH|Boot splash (Plymouth)"
   "watchdog|DISABLE_HARDWARE_WATCHDOG|Silence the watchdog shutdown warning"
   "snapshots|ENABLE_SNAPSHOTS|Btrfs snapshots in Limine's boot menu"
@@ -2146,6 +2147,17 @@ EOF
   run_sudo chown -R "$GREETD_USER:$GREETD_USER" /var/lib/noctalia-greeter
 }
 
+configure_greeter_sync() {
+  [[ "$ENABLE_GREETER_PASSWORDLESS_SYNC" == 1 ]] || return 0
+  local account
+  account="$(id -un)"
+  if run_sudo noctalia-greeter passwordless-sync enable "$account"; then
+    record_change "Enabled passwordless greeter appearance sync for $account."
+  else
+    warn "Could not enable passwordless greeter appearance sync for $account. Sync may require authentication."
+  fi
+}
+
 configure_noctalia_greeter() {
   [[ "$ENABLE_GREETD" == "1" ]] || {
     log "greetd configuration is disabled."
@@ -2214,6 +2226,7 @@ EOF
   run_sudo systemctl enable greetd.service
   run_sudo systemctl set-default graphical.target
   record_change "Configured greetd to launch Noctalia Greeter with $DESKTOP_SESSION_NAME as the default session."
+  configure_greeter_sync
 }
 
 # Unlocks the GNOME keyring (where apps keep passwords, via libsecret) with
@@ -2875,6 +2888,9 @@ preview_packages() {
   if [[ "$ENABLE_GREETD" == 1 ]]; then
     printf '  pacman    %s greetd\n' "$NOCTALIA_GREETER_PACKAGE"
     printf '  Enable greetd.service, graphical.target and keyring login via PAM.\n'
+    if [[ "$ENABLE_GREETER_PASSWORDLESS_SYNC" == 1 ]]; then
+      printf '  Enable passwordless greeter appearance sync for the installing user.\n'
+    fi
     if [[ "$DISABLE_CONFLICTING_DISPLAY_MANAGERS" == 1 ]]; then
       printf '  Disable conflicting display managers if enabled and confirmed.\n'
     fi
@@ -3074,6 +3090,17 @@ verify_system() {
   if [[ "$ENABLE_GREETD" == 1 ]]; then
     verify_packages "Login screen" "$NOCTALIA_GREETER_PACKAGE" greetd
     verify_service greetd.service
+    if [[ "$ENABLE_GREETER_PASSWORDLESS_SYNC" == 1 ]]; then
+      if state="$(noctalia-greeter passwordless-sync status "$(id -un)" 2>&1)"; then
+        if [[ "$state" == *"not enabled"* ]]; then
+          verify_result warn "Greeter sync" "$state"
+        else
+          verify_result pass "Greeter sync" "$state"
+        fi
+      else
+        verify_result warn "Greeter sync" "Cannot confirm passwordless sync. $state"
+      fi
+    fi
     verify_login /etc/greetd/config.toml /etc/pam.d/greetd "/usr/share/wayland-sessions/$DESKTOP_SESSION_NAME.desktop"
   fi
 }

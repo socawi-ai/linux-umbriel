@@ -34,6 +34,7 @@ for profile in minimal desktop gaming personal; do
   result="$(preview "$setup" SETUP_PROFILE="$profile")"
   [[ "$result" == *"Installation profile: $profile"* && "$result" == *'Preview complete'* ]] || fail "$profile preview"
   [[ "$result" == *snap-pac* && "$result" == *'greetd.service'* ]] || fail "system settings"
+  [[ "$result" == *"passwordless greeter appearance sync"* ]] || fail "greeter sync"
   case "$profile" in
     minimal) [[ "$result" != *zen-browser-bin* && "$result" != *firefox* && "$result" != *bluetooth.service* ]] || fail minimal ;;
     desktop) [[ "$result" == *zen-browser-bin* && "$result" == *firefox* && "$result" != *heroic-games* ]] || fail desktop ;;
@@ -44,7 +45,7 @@ done
 result="$(preview "$tmp/standalone/arch-umbriel-setup.sh" INSTALL_GODOT=1 GODOT_PACKAGE=my-godot INSTALL_STEAM=0 \
   SETUP_PROFILE=desktop EXTRA_PACMAN_PACKAGES='pkg-one pkg-two' EXTRA_AUR_PACKAGES=custom-aur ENABLE_SNAPSHOTS=0 ENABLE_GREETD=0)"
 [[ "$result" == *my-godot* && "$result" == *custom-aur* && "$result" == *pkg-one* && "$result" == *pkg-two* ]] || fail "overrides"
-[[ "$result" == *'Would fetch'* && "$result" != *snap-pac* && "$result" != *greetd.service* ]] || fail "standalone"
+[[ "$result" == *'Would fetch'* && "$result" != *snap-pac* && "$result" != *greetd.service* && "$result" != *"passwordless greeter"* ]] || fail "standalone"
 result="$(env -i HOME="$tmp/home" USER=tester PATH="$tmp/bin:$PATH" SETUP_PROFILE=personal \
   INSTALL_STEAM=0 "$setup" --profile gaming --dry-run --no-menu)"
 [[ "$result" == *heroic-games* && "$result" != *boxflat-git* && "$result" != *'pacman    steam'* ]] || fail "flag precedence"

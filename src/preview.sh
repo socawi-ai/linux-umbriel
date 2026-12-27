@@ -75,6 +75,9 @@ preview_packages() {
   if [[ "$ENABLE_GREETD" == 1 ]]; then
     printf '  pacman    %s greetd\n' "$NOCTALIA_GREETER_PACKAGE"
     printf '  Enable greetd.service, graphical.target and keyring login via PAM.\n'
+    if [[ "$ENABLE_GREETER_PASSWORDLESS_SYNC" == 1 ]]; then
+      printf '  Enable passwordless greeter appearance sync for the installing user.\n'
+    fi
     if [[ "$DISABLE_CONFLICTING_DISPLAY_MANAGERS" == 1 ]]; then
       printf '  Disable conflicting display managers if enabled and confirmed.\n'
     fi
