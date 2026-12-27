@@ -42,11 +42,11 @@ install_default_apps
 
 calls=()
 AUR_PACKAGES_BUILT=()
-export INSTALL_GAMESCOPE=1 INSTALL_VSCODE=1 INSTALL_GODOT=1
+export INSTALL_GAMESCOPE=1 INSTALL_VSCODE=1 INSTALL_GODOT=1 INSTALL_BLENDER=1
 export INSTALL_GAME_DEVICES_UDEV=1 INSTALL_LOCALSEND=1
 export GAME_DEVICES_UDEV_PACKAGE=controller-test LOCALSEND_PACKAGE=send-test
 install_default_apps 2>/dev/null
-expected='pacman gamescope aur controller-test aur custom-code pacman godot-mono aur send-test aur three four'
+expected='pacman gamescope aur controller-test aur custom-code pacman godot-mono pacman blender aur send-test aur three four'
 [[ "${calls[*]}" == "$expected" ]] || fail "unexpected order or selection: ${calls[*]}"
 [[ "${AUR_PACKAGES_BUILT[*]}" == 'controller-test send-test three four' ]] || fail "cleanup tracking"
 [[ "${WARNINGS[*]}" == *custom-code* && "${CHANGES[*]}" != *custom-code* ]] || fail "failed package reporting"

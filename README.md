@@ -34,34 +34,36 @@ log is saved in your home folder.
 
 | Profile | Applications selected by default |
 | --- | --- |
-| `minimal` | Core desktop, terminal, audio, file manager and networking. Omits Zen, Firefox, Bluetooth, desktop utilities, power tools, video thumbnails, Git LFS and GitHub CLI. |
-| `desktop` | Zen Browser plus the full base package list, including Firefox, Bluetooth and desktop utilities. |
-| `gaming` | Desktop plus Steam, gamescope, LACT, GameMode, MangoHud and GOverlay, Heroic, controller rules and ProtonUp-Qt. |
-| `personal` | Original defaults, including all optional applications. |
+| `minimal` | Umbriel, Noctalia, Luciole and the core desktop packages. Only Zen Browser starts checked in the app list. |
+| `full` | Everything in Minimal plus Firefox, desktop utilities, Bluetooth, power tools, video thumbnails, Git LFS, GitHub CLI and all optional apps, including Blender. |
 
-Full setup installs Zen Browser (`zen-browser-bin` from the AUR) and sets
-it as the default for web links and HTML files when selected. Firefox stays
-installed on Desktop, Gaming and Personal. Deselect Zen or use `INSTALL_ZEN=0`
-to keep your browser defaults. Config-only updates change Super+B to launch
-`zen-browser` and leave package installation and browser associations alone.
-The shortcut requires Zen to be installed.
+Both profiles preselect Zen Browser (`zen-browser-bin` from the AUR) as the
+default for web links and HTML files. Deselect Zen or use `INSTALL_ZEN=0`
+to keep your browser defaults. Minimal has no other browser by default.
+Config-only updates leave browser associations and installed packages alone.
+The Super+B shortcut launches `zen-browser` and requires Zen to be installed.
 
-**All four profiles keep login, boot splash, watchdog changes and snapshots
-selected by default.** Adjust these independently in the checklist. Profiles
+After either choice, use Space to toggle optional apps and Enter to review
+the selection. Both profiles keep login, boot splash, watchdog changes and snapshots
+selected by default. Adjust these independently in the checklist. Profiles
 apply to the full setup only. Switching profiles leaves previously installed
 software in place. The post-install streaming and firewall menu is separate.
+
+Existing commands using `desktop`, `gaming` or `personal` through `--profile`
+or `SETUP_PROFILE` keep their previous app selections. These names are hidden
+from the menu.
 
 ### Preview before installing
 
 ```bash
-./arch-umbriel-setup.sh --dry-run --profile gaming
-INSTALL_GODOT=1 ./arch-umbriel-setup.sh --dry-run --profile desktop
+./arch-umbriel-setup.sh --dry-run --profile full
+INSTALL_BLENDER=1 ./arch-umbriel-setup.sh --dry-run --profile minimal
 ./arch-umbriel-setup.sh --dry-run --configs-only
 ```
 
 `--dry-run` skips menus and prints the plan to the terminal. It works outside
 Arch and requires no sudo. It creates no setup log, downloads or backups.
-The default profile is `personal`.
+The default profile is `full`.
 
 The preview lists requested packages, services, boot changes and configuration
 destinations. It uses the current machine for GPU and filesystem detection.
@@ -74,16 +76,16 @@ reports where it would fetch the configuration repository.
 Choose a profile directly and review its checklist:
 
 ```bash
-./arch-umbriel-setup.sh --profile gaming
+./arch-umbriel-setup.sh --profile full
 ```
 
-With `--no-menu`, the default is `personal`. The command-line profile
+With `--no-menu`, the default is `full`. The command-line profile
 overrides `SETUP_PROFILE`. Explicit feature settings override profile
 defaults, and the interactive checklist has the final say. For example,
-to add Godot to Desktop without the menu, run
+to add Blender to Minimal without the menu, run
 
 ```bash
-SETUP_PROFILE=desktop INSTALL_GODOT=1 ./arch-umbriel-setup.sh --no-menu
+SETUP_PROFILE=minimal INSTALL_BLENDER=1 ./arch-umbriel-setup.sh --no-menu
 ```
 
 Use environment variables for one-off changes. For example, to skip Godot
@@ -109,12 +111,12 @@ setup. The installer does not save previous checklist choices.
 
 ```bash
 ./arch-umbriel-setup.sh --verify
-./arch-umbriel-setup.sh --verify --profile gaming
-INSTALL_GODOT=0 ./arch-umbriel-setup.sh --verify --profile personal
+./arch-umbriel-setup.sh --verify --profile full
+INSTALL_BLENDER=1 ./arch-umbriel-setup.sh --verify --profile minimal
 ./arch-umbriel-setup.sh --verify --configs-only
 ```
 
-Full verification defaults to Personal. It checks the local pacman database,
+Verification uses the Full profile by default. It checks the local pacman database,
 selected applications, Steam's Vulkan driver packages, service enablement
 and failure state, PipeWire, login configuration and readable Limine and
 snapshot settings. These checks cannot prove that the machine will boot
@@ -184,11 +186,11 @@ Every full install includes Umbriel and its portal, Noctalia, Luciole
 (also the file chooser and "show in folder" app), Alacritty with Fish,
 PipeWire, GNOME Keyring, ddcutil and this repo's configs and wallpapers.
 
-Personal preselects these optional features:
+The Full profile preselects the following optional apps and tools.
 
 - Steam, gamescope, LACT, GameMode, MangoHud, Heroic Games Launcher (AUR),
   game controller udev rules (AUR), Boxflat for Moza Racing gear (AUR)
-- Godot
+- Godot and Blender
 - VS Code, Proton Mail, Proton Pass, Anycubic Slicer Next, LocalSend,
   ProtonUp-Qt (AUR)
 - ArtCraft launcher, from ArtCraft's own signed pacman repository: the script
@@ -197,6 +199,9 @@ Personal preselects these optional features:
   install from the launcher or with pacman (`sudo pacman -S pdfcraft`). If the
   repository can't be reached during the install, it's taken out again.
 - McMojave cursors
+
+Both profiles preselect these system options.
+
 - Login screen (greetd + Noctalia Greeter) with passwordless appearance sync
 - Plymouth boot splash, watchdog warning fix
 - Btrfs snapshots in the boot menu
@@ -227,8 +232,8 @@ opt-out on future full installs. Config-only updates leave permissions alone.
 - When installing Steam, setup defaults the interface to Swedish (Svenska)
   if `~/.steam/registry.vdf` is absent. Existing Steam settings are preserved.
   You can change the language in Steam under Settings → Interface.
-- Desktop, Gaming and Personal include Bluetooth, power profiles, battery
-  info and video thumbnails. All profiles support `.local` names. Luciole's Network
+- The Full profile includes Bluetooth, power profiles, battery
+  info and video thumbnails. Both profiles support `.local` names. Luciole's Network
   view finds Windows and Samba PCs, and NAS boxes or Macs that announce
   themselves over mDNS (gvfs-smb, gvfs-dnssd, Avahi).
   Networking is left to your Arch install.

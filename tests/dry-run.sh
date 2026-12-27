@@ -30,25 +30,23 @@ preview() {
 }
 
 setup=./arch-umbriel-setup.sh
-for profile in minimal desktop gaming personal; do
+for profile in minimal full; do
   result="$(preview "$setup" SETUP_PROFILE="$profile")"
   [[ "$result" == *"Installation profile: $profile"* && "$result" == *'Preview complete'* ]] || fail "$profile preview"
   [[ "$result" == *snap-pac* && "$result" == *'greetd.service'* ]] || fail "system settings"
   [[ "$result" == *"passwordless greeter appearance sync"* ]] || fail "greeter sync"
   case "$profile" in
-    minimal) [[ "$result" != *zen-browser-bin* && "$result" != *firefox* && "$result" != *bluetooth.service* ]] || fail minimal ;;
-    desktop) [[ "$result" == *zen-browser-bin* && "$result" == *firefox* && "$result" != *heroic-games* ]] || fail desktop ;;
-    gaming) [[ "$result" == *lib32-test-driver* && "$result" == *heroic-games* && "$result" != *boxflat-git* ]] || fail gaming ;;
-    personal) [[ "$result" == *boxflat-git* && "$result" == *artcraft-launcher* ]] || fail personal ;;
+    minimal) [[ "$result" == *zen-browser-bin* && "$result" != *firefox* && "$result" != *blender* && "$result" != *bluetooth.service* ]] || fail minimal ;;
+    full) [[ "$result" == *zen-browser-bin* && "$result" == *firefox* && "$result" == *lib32-test-driver* && "$result" == *blender* && "$result" == *boxflat-git* && "$result" == *artcraft-launcher* ]] || fail full ;;
   esac
 done
 result="$(preview "$tmp/standalone/arch-umbriel-setup.sh" INSTALL_GODOT=1 GODOT_PACKAGE=my-godot INSTALL_STEAM=0 \
-  SETUP_PROFILE=desktop EXTRA_PACMAN_PACKAGES='pkg-one pkg-two' EXTRA_AUR_PACKAGES=custom-aur ENABLE_SNAPSHOTS=0 ENABLE_GREETD=0)"
-[[ "$result" == *my-godot* && "$result" == *custom-aur* && "$result" == *pkg-one* && "$result" == *pkg-two* ]] || fail "overrides"
+  SETUP_PROFILE=minimal INSTALL_BLENDER=1 EXTRA_PACMAN_PACKAGES='pkg-one pkg-two' EXTRA_AUR_PACKAGES=custom-aur ENABLE_SNAPSHOTS=0 ENABLE_GREETD=0)"
+[[ "$result" == *my-godot* && "$result" == *blender* && "$result" == *custom-aur* && "$result" == *pkg-one* && "$result" == *pkg-two* ]] || fail "overrides"
 [[ "$result" == *'Would fetch'* && "$result" != *snap-pac* && "$result" != *greetd.service* && "$result" != *"passwordless greeter"* ]] || fail "standalone"
-result="$(env -i HOME="$tmp/home" USER=tester PATH="$tmp/bin:$PATH" SETUP_PROFILE=personal \
-  INSTALL_STEAM=0 "$setup" --profile gaming --dry-run --no-menu)"
-[[ "$result" == *heroic-games* && "$result" != *boxflat-git* && "$result" != *'pacman    steam'* ]] || fail "flag precedence"
+result="$(env -i HOME="$tmp/home" USER=tester PATH="$tmp/bin:$PATH" SETUP_PROFILE=minimal INSTALL_BLENDER=0 \
+  INSTALL_STEAM=0 "$setup" --profile full --dry-run --no-menu)"
+[[ "$result" == *heroic-games* && "$result" != *blender* && "$result" != *'pacman    steam'* ]] || fail "flag precedence"
 result="$(env -i HOME="$tmp/home" USER=tester PATH="$tmp/bin:$PATH" WALLPAPER_PARENT_DIR="$tmp/home/My Pictures" \
   "$setup" --dry-run --configs-only)"
 [[ "$result" == *'My Pictures/wallpapers'* && "$result" == *'noctalia/settings.toml'* &&

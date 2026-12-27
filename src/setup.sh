@@ -140,7 +140,7 @@ DRY_RUN=0
 VERIFY_ONLY=0
 
 # Choose a starting set of applications for full installs. With no menu or
-# explicit choice, personal preserves the original application selection.
+# explicit choice, full preselects every optional application.
 SETUP_PROFILE="${SETUP_PROFILE:-}"
 # Interactive installs can override profile and environment defaults.
 SETUP_MENU="${SETUP_MENU:-1}"
@@ -166,6 +166,7 @@ SETUP_FEATURES=(
   "boxflat|INSTALL_BOXFLAT|Boxflat, Moza Racing gear settings (AUR)"
   "vscode|INSTALL_VSCODE|Visual Studio Code (AUR)"
   "godot|INSTALL_GODOT|Godot game engine"
+  "blender|INSTALL_BLENDER|Blender 3D creation suite"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
   "protonpass|INSTALL_PROTON_PASS|Proton Pass (AUR)"
   "anycubic|INSTALL_ANYCUBIC_SLICER|Anycubic Slicer Next (AUR)"
@@ -367,7 +368,7 @@ Options:
                   downloads, logging or installation. Works outside Arch.
   --configs-only  Only fetch this repo and put its configs and wallpapers
                   in place; no sudo, no packages (same as SETUP_MODE=configs)
-  --profile NAME  Start with minimal, desktop, gaming or personal (default).
+  --profile NAME  Start with minimal or full (default).
                   Overrides SETUP_PROFILE. INSTALL_* switches take precedence.
   --no-menu       Skip setup menus and use the selected defaults (SETUP_MENU=0)
   --no-progress   Don't pin a progress bar under the live setup log
@@ -507,8 +508,8 @@ parse_args() {
 
   if ((DRY_RUN && VERIFY_ONLY)); then die "Choose either --verify or --dry-run."; fi
   case "$SETUP_PROFILE" in
-    ""|minimal|desktop|gaming|personal) ;;
-    *) die "Unknown profile '$SETUP_PROFILE'. Choose minimal, desktop, gaming or personal." ;;
+    ""|full|minimal|desktop|gaming|personal) ;;
+    *) die "Unknown profile '$SETUP_PROFILE'. Choose minimal or full." ;;
   esac
   case "$SETUP_MODE" in
     ""|full|configs) ;;
@@ -567,15 +568,13 @@ setup_menu() {
 
 choose_profile() {
   local menu_height menu_width menu_list_height
-  menu_size 4
+  menu_size 2
   if ! SETUP_PROFILE="$(whiptail_tty --title "Arch Umbriel Setup" \
       --ok-button "Next" --cancel-button "Quit" --menu \
       "Choose an application profile. Review optional features next." \
       "$menu_height" "$menu_width" "$menu_list_height" \
-      personal "All apps and tools (original defaults)" \
-      minimal "Core desktop without browser or Bluetooth" \
-      desktop "Core plus Zen, Firefox, Bluetooth and desktop utilities" \
-      gaming "Desktop plus Steam and gaming tools")"; then
+      full "Desktop, Zen, Firefox and all optional apps" \
+      minimal "Core desktop and Zen Browser")"; then
     log "Profile selection cancelled."
     exit 0
   fi

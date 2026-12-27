@@ -26,7 +26,7 @@ for entry in "${SETUP_FEATURES[@]}"; do
   fi
 done
 
-for profile in personal minimal desktop gaming; do
+for profile in full minimal; do
   (
     parse_args --no-menu --profile "$profile"
     setup_menu
@@ -42,10 +42,8 @@ for profile in personal minimal desktop gaming; do
       fi
     done
     case "$profile" in
-      personal) [[ "${#selected[@]}" == 18 ]] || fail "original defaults changed" ;;
-      desktop) [[ "${selected[*]}" == zen ]] || fail "desktop apps" ;;
-      gaming) [[ "${selected[*]}" == 'zen steam gamescope lact gamemode mangohud heroic controllers protonupqt' ]] || fail "gaming apps" ;;
-      *) [[ "${#selected[@]}" == 0 ]] || fail "$profile apps" ;;
+      full) [[ "${#selected[@]}" == 19 && "$INSTALL_BLENDER" == 1 ]] || fail "full apps" ;;
+      minimal) [[ "${selected[*]}" == zen ]] || fail "minimal apps" ;;
     esac
     services_seen="" packages_seen=""
     install_base_packages
@@ -62,14 +60,14 @@ done
 (
   parse_args --no-menu
   setup_menu
-  [[ "$SETUP_PROFILE" == personal && "$INSTALL_BOXFLAT" == 1 ]] || fail "fallback"
+  [[ "$SETUP_PROFILE" == full && "$INSTALL_BOXFLAT" == 1 ]] || fail "fallback"
 )
 (
-  SETUP_PROFILE=desktop
+  SETUP_PROFILE=minimal
   INSTALL_STEAM=0 INSTALL_GODOT=1 ENABLE_SNAPSHOTS=0
-  parse_args --no-menu --profile=gaming
+  parse_args --no-menu --profile=full
   setup_menu
-  [[ "$SETUP_PROFILE" == gaming && "$INSTALL_GAMESCOPE" == 1 && "$INSTALL_STEAM" == 0 && "$INSTALL_GODOT" == 1 && "$ENABLE_SNAPSHOTS" == 0 ]] || fail "precedence"
+  [[ "$SETUP_PROFILE" == full && "$INSTALL_GAMESCOPE" == 1 && "$INSTALL_STEAM" == 0 && "$INSTALL_GODOT" == 1 && "$ENABLE_SNAPSHOTS" == 0 ]] || fail "precedence"
 )
 (
   SETUP_PROFILE=minimal
@@ -82,22 +80,48 @@ done
   setup_menu
   [[ -z "$SETUP_PROFILE" && -z "$INSTALL_STEAM" ]] || fail "config update applied profile"
 )
-(
-  whiptail_tty() {
-    case " $* " in
-      *' --menu '*) echo gaming ;;
-      *' --checklist '*)
-        [[ "$INSTALL_STEAM" == 1 && "$INSTALL_GODOT" == 0 ]] || return 1
-        printf '%s\n' godot greeter ;;
-      *' --yesno '*) return 0 ;;
-      *) return 1 ;;
+for profile in minimal full; do
+  (
+    whiptail_tty() {
+      case " $* " in
+        *' --menu '*) echo "$profile" ;;
+        *' --checklist '*)
+          if [[ "$profile" == minimal ]]; then
+            [[ "$INSTALL_BLENDER" == 0 ]] || return 1
+            printf '%s\n' blender greeter
+          else
+            [[ "$INSTALL_BLENDER" == 1 ]] || return 1
+            printf '%s\n' godot greeter
+          fi ;;
+        *' --yesno '*) return 0 ;;
+        *) return 1 ;;
+      esac
+    }
+    SETUP_MODE=full
+    setup_menu
+    [[ "$INSTALL_STEAM" == 0 && "$ENABLE_GREETD" == 1 ]] || fail "checklist overrides"
+    if [[ "$profile" == minimal ]]; then
+      [[ "$INSTALL_BLENDER" == 1 ]] || fail "add Blender"
+    else
+      [[ "$INSTALL_BLENDER" == 0 && "$INSTALL_GODOT" == 1 ]] || fail "skip Blender"
+    fi
+    echo reviewed
+  ) | grep -Fxq reviewed || fail "interactive $profile selection"
+done
+
+# Existing noninteractive commands retain their original selection.
+for profile in desktop gaming personal; do
+  (
+    parse_args --no-menu --profile "$profile"
+    setup_menu
+    [[ "$INSTALL_BLENDER" == 0 && "$INSTALL_ZEN" == 1 ]] || fail "legacy apps in $profile"
+    case "$profile" in
+      desktop) [[ "$INSTALL_STEAM" == 0 && "$INSTALL_GODOT" == 0 ]] ;;
+      gaming) [[ "$INSTALL_STEAM" == 1 && "$INSTALL_GODOT" == 0 ]] ;;
+      personal) [[ "$INSTALL_STEAM" == 1 && "$INSTALL_GODOT" == 1 ]] ;;
     esac
-  }
-  SETUP_MODE=full
-  setup_menu
-  [[ "$INSTALL_GODOT" == 1 && "$INSTALL_STEAM" == 0 && "$ENABLE_GREETD" == 1 ]] || fail "checklist overrides"
-  echo reviewed
-) | grep -Fxq reviewed || fail "interactive profile selection"
+  )
+done
 
 for invalid in --profile --profile= --profile=unknown; do
   if (parse_args "$invalid") 2>/dev/null; then fail "accepted $invalid"; fi

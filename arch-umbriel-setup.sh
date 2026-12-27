@@ -144,7 +144,7 @@ DRY_RUN=0
 VERIFY_ONLY=0
 
 # Choose a starting set of applications for full installs. With no menu or
-# explicit choice, personal preserves the original application selection.
+# explicit choice, full preselects every optional application.
 SETUP_PROFILE="${SETUP_PROFILE:-}"
 # Interactive installs can override profile and environment defaults.
 SETUP_MENU="${SETUP_MENU:-1}"
@@ -170,6 +170,7 @@ SETUP_FEATURES=(
   "boxflat|INSTALL_BOXFLAT|Boxflat, Moza Racing gear settings (AUR)"
   "vscode|INSTALL_VSCODE|Visual Studio Code (AUR)"
   "godot|INSTALL_GODOT|Godot game engine"
+  "blender|INSTALL_BLENDER|Blender 3D creation suite"
   "protonmail|INSTALL_PROTON_MAIL|Proton Mail (AUR)"
   "protonpass|INSTALL_PROTON_PASS|Proton Pass (AUR)"
   "anycubic|INSTALL_ANYCUBIC_SLICER|Anycubic Slicer Next (AUR)"
@@ -371,7 +372,7 @@ Options:
                   downloads, logging or installation. Works outside Arch.
   --configs-only  Only fetch this repo and put its configs and wallpapers
                   in place; no sudo, no packages (same as SETUP_MODE=configs)
-  --profile NAME  Start with minimal, desktop, gaming or personal (default).
+  --profile NAME  Start with minimal or full (default).
                   Overrides SETUP_PROFILE. INSTALL_* switches take precedence.
   --no-menu       Skip setup menus and use the selected defaults (SETUP_MENU=0)
   --no-progress   Don't pin a progress bar under the live setup log
@@ -511,8 +512,8 @@ parse_args() {
 
   if ((DRY_RUN && VERIFY_ONLY)); then die "Choose either --verify or --dry-run."; fi
   case "$SETUP_PROFILE" in
-    ""|minimal|desktop|gaming|personal) ;;
-    *) die "Unknown profile '$SETUP_PROFILE'. Choose minimal, desktop, gaming or personal." ;;
+    ""|full|minimal|desktop|gaming|personal) ;;
+    *) die "Unknown profile '$SETUP_PROFILE'. Choose minimal or full." ;;
   esac
   case "$SETUP_MODE" in
     ""|full|configs) ;;
@@ -571,15 +572,13 @@ setup_menu() {
 
 choose_profile() {
   local menu_height menu_width menu_list_height
-  menu_size 4
+  menu_size 2
   if ! SETUP_PROFILE="$(whiptail_tty --title "Arch Umbriel Setup" \
       --ok-button "Next" --cancel-button "Quit" --menu \
       "Choose an application profile. Review optional features next." \
       "$menu_height" "$menu_width" "$menu_list_height" \
-      personal "All apps and tools (original defaults)" \
-      minimal "Core desktop without browser or Bluetooth" \
-      desktop "Core plus Zen, Firefox, Bluetooth and desktop utilities" \
-      gaming "Desktop plus Steam and gaming tools")"; then
+      full "Desktop, Zen, Firefox and all optional apps" \
+      minimal "Core desktop and Zen Browser")"; then
     log "Profile selection cancelled."
     exit 0
   fi
@@ -3361,6 +3360,8 @@ VSCODE_PACKAGE="${VSCODE_PACKAGE:-visual-studio-code-bin}"
 # The Godot game engine, opened with Mod+G (official repos).
 INSTALL_GODOT="${INSTALL_GODOT:-}"
 GODOT_PACKAGE="${GODOT_PACKAGE:-godot}"
+INSTALL_BLENDER="${INSTALL_BLENDER:-}"
+BLENDER_PACKAGE="${BLENDER_PACKAGE:-blender}"
 INSTALL_PROTON_MAIL="${INSTALL_PROTON_MAIL:-}"
 PROTON_MAIL_PACKAGE="${PROTON_MAIL_PACKAGE:-proton-mail-bin}"
 # Proton's official build, repackaged (AUR).
@@ -3409,6 +3410,7 @@ visit_default_apps() {
     "Boxflat" "Replug Moza devices to apply its udev rules."
   "${action}_optional_app" aur "$INSTALL_VSCODE" "$VSCODE_PACKAGE" "Visual Studio Code"
   "${action}_optional_app" pacman "$INSTALL_GODOT" "$GODOT_PACKAGE" "Godot"
+  "${action}_optional_app" pacman "$INSTALL_BLENDER" "$BLENDER_PACKAGE" "Blender"
   "${action}_optional_app" aur "$INSTALL_MCMOJAVE_CURSORS" "$MCMOJAVE_CURSORS_PACKAGE" "McMojave cursor theme"
   "${action}_optional_app" aur "$INSTALL_PROTON_MAIL" "$PROTON_MAIL_PACKAGE" "Proton Mail"
   "${action}_optional_app" aur "$INSTALL_PROTON_PASS" "$PROTON_PASS_PACKAGE" "Proton Pass"
@@ -3424,14 +3426,15 @@ visit_default_apps() {
 # Boot, snapshots and login have their own defaults in src/setup.sh.
 apply_profile() {
   local entry tag var enabled
-  SETUP_PROFILE="${SETUP_PROFILE:-personal}"
+  SETUP_PROFILE="${SETUP_PROFILE:-full}"
   for entry in "${SETUP_FEATURES[@]}"; do
     IFS='|' read -r tag var _ <<<"$entry"
     [[ "$var" == INSTALL_* && -z "${!var:-}" ]] || continue
     enabled=0
     case "$SETUP_PROFILE" in
-      personal) enabled=1 ;;
-      desktop) [[ "$tag" != zen ]] || enabled=1 ;;
+      full) enabled=1 ;;
+      minimal|desktop) [[ "$tag" != zen ]] || enabled=1 ;;
+      personal) [[ "$tag" == blender ]] || enabled=1 ;;
       gaming)
         case "$tag" in
           zen|steam|gamescope|lact|gamemode|mangohud|heroic|controllers|protonupqt) enabled=1 ;;
@@ -3445,7 +3448,7 @@ apply_profile() {
 
 # Keep the original order of base packages and leave user extras alone.
 profile_includes_package() {
-  [[ "${SETUP_PROFILE:-personal}" == minimal ]] || return 0
+  [[ "${SETUP_PROFILE:-full}" == minimal ]] || return 0
   case "$1" in
     git-lfs|github-cli|firefox|file-roller|loupe|gnome-text-editor|gnome-calculator|gnome-disk-utility|gnome-system-monitor) return 1 ;;
     bluez|bluez-utils|ffmpeg|pavucontrol|power-profiles-daemon|upower) return 1 ;;

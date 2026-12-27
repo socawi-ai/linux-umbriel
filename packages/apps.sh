@@ -13,6 +13,8 @@ VSCODE_PACKAGE="${VSCODE_PACKAGE:-visual-studio-code-bin}"
 # The Godot game engine, opened with Mod+G (official repos).
 INSTALL_GODOT="${INSTALL_GODOT:-}"
 GODOT_PACKAGE="${GODOT_PACKAGE:-godot}"
+INSTALL_BLENDER="${INSTALL_BLENDER:-}"
+BLENDER_PACKAGE="${BLENDER_PACKAGE:-blender}"
 INSTALL_PROTON_MAIL="${INSTALL_PROTON_MAIL:-}"
 PROTON_MAIL_PACKAGE="${PROTON_MAIL_PACKAGE:-proton-mail-bin}"
 # Proton's official build, repackaged (AUR).
@@ -61,6 +63,7 @@ visit_default_apps() {
     "Boxflat" "Replug Moza devices to apply its udev rules."
   "${action}_optional_app" aur "$INSTALL_VSCODE" "$VSCODE_PACKAGE" "Visual Studio Code"
   "${action}_optional_app" pacman "$INSTALL_GODOT" "$GODOT_PACKAGE" "Godot"
+  "${action}_optional_app" pacman "$INSTALL_BLENDER" "$BLENDER_PACKAGE" "Blender"
   "${action}_optional_app" aur "$INSTALL_MCMOJAVE_CURSORS" "$MCMOJAVE_CURSORS_PACKAGE" "McMojave cursor theme"
   "${action}_optional_app" aur "$INSTALL_PROTON_MAIL" "$PROTON_MAIL_PACKAGE" "Proton Mail"
   "${action}_optional_app" aur "$INSTALL_PROTON_PASS" "$PROTON_PASS_PACKAGE" "Proton Pass"

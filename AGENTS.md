@@ -71,7 +71,7 @@ The whiptail menu and the progress bar need a terminal: run under `TERM=xterm-25
 
 **Menu and modes**:
 - `SETUP_MODE` is `full` (everything) or `configs` (`--configs-only`: only fetch the repo and deploy configs, with no sudo and no packages). Without whiptail, the mode is asked with a plain prompt (`choose_mode_plain`); libnewt is only installed, with sudo, once a full install is chosen.
-- Full setup chooses a profile before the checklist. `--profile` overrides `SETUP_PROFILE`. Without a selection, use Personal. Leave `INSTALL_*` application switches blank until `apply_profile` fills unset values once. Environment values win over the profile and the checklist wins over both. Login, Plymouth, watchdog and snapshots keep independent defaults. Config updates bypass profiles.
+- Full setup chooses a profile before the checklist. `--profile` overrides `SETUP_PROFILE`. Minimal preselects Zen Browser alongside the core desktop. Full is the default and selects all optional apps. Leave `INSTALL_*` application switches blank until `apply_profile` fills unset values once. Environment values win over the profile and the checklist wins over both. Login, Plymouth, watchdog and snapshots keep independent defaults. Config updates bypass profiles.
 - Optional features are the `SETUP_FEATURES` entries (`"tag|VARIABLE|label"`). The whiptail checklist sets each `VARIABLE` to 1 or 0, and the step function checks it. To add a feature, add its variable, a `SETUP_FEATURES` entry and a function that checks the variable.
 - `main` runs the steps in `section`s. `TOTAL_SECTIONS` must equal the number of `section` calls in each mode (10 full, 3 configs), so update it when adding or removing sections.
 

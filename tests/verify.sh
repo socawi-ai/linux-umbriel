@@ -19,7 +19,9 @@ echo '/Arch Linux' >"$tmp/limine.conf"
 source packages/base.sh
 printf '%s\n' "${BASE_PACKAGES[@]}" umbriel xdg-desktop-portal-umbriel luciole noctalia \
   steam gamescope lact gamemode lib32-gamemode mangohud goverlay lib32-mangohud \
-  zen-browser-bin heroic-games-launcher-bin game-devices-udev protonup-qt test-driver >"$tmp/packages"
+  zen-browser-bin heroic-games-launcher-bin game-devices-udev protonup-qt test-driver \
+  boxflat-git visual-studio-code-bin godot blender mcmojave-cursors proton-mail-bin proton-pass-bin \
+  anycubicslicernext-bin ai.storyteller.artcraft-launcher localsend-bin >"$tmp/packages"
 cat >"$tmp/bin/query" <<'SH'
 #!/usr/bin/env bash
 cmd="${0##*/}"
@@ -51,7 +53,7 @@ verify() {
 fingerprint() { find "$home" -printf '%p %s %T@\n' | sort; }
 overrides=()
 before="$(fingerprint)"
-verify --profile gaming || fail "healthy desktop"
+verify --profile full || fail "healthy desktop"
 grep -q 'Warnings: 0   Failed: 0' "$tmp/out" || fail "unexpected warnings"
 grep -q '2/2 match' "$tmp/out" || fail "wallpaper count"
 grep -q 'Vulkan drivers' "$tmp/out" || fail "driver check"
@@ -60,7 +62,7 @@ grep -q 'Vulkan drivers' "$tmp/out" || fail "driver check"
 overrides=(INSTALL_GODOT=1 GODOT_PACKAGE=custom-engine DISABLED_UNIT=bluetooth.service FAILED_UNIT=avahi-daemon.service REJECT=luciole)
 echo damage >"$wall/other.jpg"
 before="$(fingerprint)"
-if verify --profile desktop; then fail "failures accepted"; fi
+if verify --profile full; then fail "failures accepted"; fi
 for expected in custom-engine bluetooth.service avahi-daemon.service luciole other.jpg 'Failed: 5'; do
   grep -q "$expected" "$tmp/out" || fail "missing diagnostic for $expected"
 done

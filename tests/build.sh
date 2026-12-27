@@ -52,7 +52,8 @@ for name in setup postinstall; do
     export VULKAN_DRIVER_PACKAGES=auto
     drivers="$(vulkan_driver_packages)"
     if [[ "$name" == setup ]]; then
-      [[ "$(SETUP_PROFILE=minimal profile_includes_package firefox || echo omitted)" == omitted ]] || fail "standalone profiles"
+      if SETUP_PROFILE=minimal profile_includes_package firefox; then fail "unexpected Firefox in standalone Minimal"; fi
+      if SETUP_PROFILE=minimal profile_includes_package bluez; then fail "unexpected Bluetooth in standalone Minimal"; fi
       [[ "$drivers" == $'vulkan-radeon\nlib32-vulkan-radeon\nvulkan-intel\nlib32-vulkan-intel\nnvidia-utils\nlib32-nvidia-utils' ]] || fail "Steam drivers"
     else
       [[ "$drivers" == $'vulkan-radeon\nvulkan-intel\nnvidia-utils' ]] || fail "Moonshine drivers"
