@@ -1,38 +1,39 @@
 #!/usr/bin/env bash
 # Check the committed standalones and exercise the builder in a throwaway tree.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-./tools/build.sh --check
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+./installer/tools/build.sh --check
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "${tmp:?}"' EXIT
-cp -R src lib packages tools "$tmp/"
+mkdir "$tmp/installer"
+cp -R installer/{src,lib,packages,tools} "$tmp/installer/"
 cp arch-umbriel-*.sh "$tmp/"
 root="$PWD"
 cd "$tmp"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-printf '\nBASE_PACKAGES+=(test-package)\n' >>packages/base.sh
-if ./tools/build.sh --check 2>changes; then fail "stale package list accepted"; fi
+printf '\nBASE_PACKAGES+=(test-package)\n' >>installer/packages/base.sh
+if ./installer/tools/build.sh --check 2>changes; then fail "stale package list accepted"; fi
 grep -Fq arch-umbriel-setup.sh changes || fail "setup missing from stale outputs"
-./tools/build.sh
+./installer/tools/build.sh
 grep -Fq 'BASE_PACKAGES+=(test-package)' arch-umbriel-setup.sh || fail "missing package list"
 cmp arch-umbriel-postinstall.sh "$root/arch-umbriel-postinstall.sh" || fail "package list leaked into post-install"
-cp "$root/packages/base.sh" packages/
-./tools/build.sh
+cp "$root/installer/packages/base.sh" installer/packages/
+./installer/tools/build.sh
 
-printf '\n# Test shared change\n' >>lib/common.sh
-if ./tools/build.sh --check 2>changes; then fail "stale outputs accepted"; fi
+printf '\n# Test shared change\n' >>installer/lib/common.sh
+if ./installer/tools/build.sh --check 2>changes; then fail "stale outputs accepted"; fi
 for f in arch-umbriel-*.sh; do
   grep -Fq "$f" changes || fail "$f stale check"
   cmp "$f" "$root/$f" || fail "check rewrote $f"
 done
-./tools/build.sh
-./tools/build.sh --check
+./installer/tools/build.sh
+./installer/tools/build.sh --check
 mkdir standalone
 cp arch-umbriel-*.sh standalone/
-printf '\nbroken() {\n' >>src/postinstall.sh
-printf '\n# Another shared change\n' >>lib/common.sh
-if ./tools/build.sh >build.log 2>&1; then fail "invalid source accepted"; fi
+printf '\nbroken() {\n' >>installer/src/postinstall.sh
+printf '\n# Another shared change\n' >>installer/lib/common.sh
+if ./installer/tools/build.sh >build.log 2>&1; then fail "invalid source accepted"; fi
 for f in arch-umbriel-*.sh; do
   cmp "$f" "standalone/$f" || fail "failed build replaced $f"
 done

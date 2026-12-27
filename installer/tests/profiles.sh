@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test the embedded profiles without running the installer or changing services.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck source=/dev/null
 source <(head -n -1 arch-umbriel-setup.sh)
 trap - ERR

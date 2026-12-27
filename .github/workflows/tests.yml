@@ -22,7 +22,7 @@ jobs:
 
       - name: Check Bash syntax and run ShellCheck
         run: |
-          scripts=(arch-umbriel-*.sh src/*.sh lib/*.sh packages/*.sh tools/*.sh tests/*.sh)
+          scripts=(arch-umbriel-*.sh installer/src/*.sh installer/lib/*.sh installer/packages/*.sh installer/tools/*.sh installer/tests/*.sh)
           for script in "${scripts[@]}"; do
             bash -n "$script"
           done
@@ -31,7 +31,7 @@ jobs:
       - name: Run installer tests
         run: |
           python3 -I -c 'import tomllib'
-          for suite in tests/*.sh; do
+          for suite in installer/tests/*.sh; do
             echo "::group::$suite"
             bash "$suite"
             echo "::endgroup::"

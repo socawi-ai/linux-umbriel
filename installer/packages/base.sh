@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Official packages installed together, in order, before the optional apps.
-# shellcheck disable=SC2034 # Consumed by install_base_packages in src/setup.sh.
+# shellcheck disable=SC2034 # Consumed by install_base_packages in installer/src/setup.sh.
 BASE_PACKAGES=(
   base-devel
   git

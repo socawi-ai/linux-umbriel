@@ -143,16 +143,29 @@ git pull
 ```
 
 `--configs-only` copies only the configs and wallpapers, with no packages and
-no sudo. Run without it to update everything. The installer uses the configs
-in the folder you run it from, so your own edits there are deployed too.
+no sudo. Run without it to update everything. The installer uses the
+[configs](configs/) folder beside the script, including your local edits.
+Installed paths stay the same.
+
+For a separate checkout, set `CONFIG_SOURCE_DIR` to its root or directly to
+its `configs/` folder. The current installer also accepts older checkouts
+with the application folders at the root.
+
+If you saved a standalone installer before the folders moved, download the
+latest [setup script](arch-umbriel-setup.sh) before running it again. Older
+copies need an explicit path to the new configs for local updates.
+
+```bash
+CONFIG_SOURCE_DIR="$PWD/configs" bash /path/to/old-setup.sh --configs-only
+```
 
 | From the repo | To |
 | --- | --- |
-| `umbriel/` | `~/.config/umbriel` |
-| `luciole/config.toml` | `~/.config/luciole/config.toml` |
-| `alacritty/` | `~/.config/alacritty` |
-| `noctalia/settings.toml` | `~/.local/state/noctalia/settings.toml` |
-| `wallpapers/wallpapers.tar.xz` | `~/Pictures/wallpapers` |
+| `configs/umbriel/` | `~/.config/umbriel` |
+| `configs/luciole/config.toml` | `~/.config/luciole/config.toml` |
+| `configs/alacritty/` | `~/.config/alacritty` |
+| `configs/noctalia/settings.toml` | `~/.local/state/noctalia/settings.toml` |
+| `configs/wallpapers/wallpapers.tar.xz` | `~/Pictures/wallpapers` |
 
 ### How updates work
 
@@ -258,7 +271,7 @@ opt-out on future full installs. Config-only updates leave permissions alone.
 
 ### Noctalia plugins
 
-`noctalia/settings.toml` enables these Umbriel plugins:
+`configs/noctalia/settings.toml` enables these Umbriel plugins:
 [Umbriel Companion](https://github.com/noctalia-dev/official-plugins/tree/main/umbriel-companion),
 Umbriel Shaders, Umbriel Scratchpad, Umbriel Keybinds and Umbriel Displays.
 Noctalia downloads a plugin when it's enabled, which needs Noctalia running:
@@ -269,7 +282,7 @@ middle, and Umbriel Displays on the right. Shaders you pick are saved to
 `~/.config/umbriel/noctalia-shaders.toml` and the `noctalia-shaders/` folder
 beside it; the config already loads them, and the installer keeps them. To
 change the list of plugins, edit
-`[plugins]` in `noctalia/settings.toml`. Settings you change in Noctalia
+`[plugins]` in `configs/noctalia/settings.toml`. Settings you change in Noctalia
 are saved to `~/.local/state/noctalia/settings.toml`; copy that file into
 the repo to keep them, since the next config update overwrites it.
 
@@ -322,11 +335,11 @@ the repo to keep them, since the next config update overwrites it.
   desktop while games can use 3840x2160. Some X11 apps may appear smaller.
   To restore scaled X11 output, set `xwayland_native_resolution = false`
   in `~/.config/umbriel/cfg/general.toml`.
-- **Lock screen:** the clock and login box in `noctalia/settings.toml` are
+- **Lock screen:** the clock and login box in `configs/noctalia/settings.toml` are
   centered on DP-1 for a 2560x1440 logical desktop (3840x2160 at 150%
   scaling). Move them in Noctalia’s settings if
   yours differs.
-- **Keyboard:** Swedish (`se`). Change `umbriel/cfg/input.toml` and the
+- **Keyboard:** Swedish (`se`). Change `configs/umbriel/cfg/input.toml` and the
   installer's `XKB_LAYOUT`.
 
 ## After the first reboot
@@ -420,33 +433,35 @@ backups only.
 ## Developing the installers
 
 The two executable scripts at the repository root are ready to use. Each
-also runs on its own without the source directories.
+also runs on its own without the source directories. The [installer](installer/)
+folder contains the source, package lists, shared helpers, tests and build
+tool. Changes under `configs/` require no rebuild.
 
-Edit `src/setup.sh` or `src/postinstall.sh` for installer-specific behavior.
-The setup preview lives in `src/preview.sh` and verification in `src/verify.sh`.
-Shared functions live in `lib/`. For persistent changes to the setup packages:
+Edit `installer/src/setup.sh` or `installer/src/postinstall.sh` for installer-specific behavior.
+The setup preview lives in `installer/src/preview.sh` and verification in `installer/src/verify.sh`.
+Shared functions live in `installer/lib/`. For persistent changes to the setup packages:
 
-- Edit [packages/base.sh](packages/base.sh) for the base pacman list.
-- Edit [packages/profiles.sh](packages/profiles.sh) for application presets and Minimal exclusions.
-- Edit [packages/apps.sh](packages/apps.sh) for package names and
+- Edit [installer/packages/base.sh](installer/packages/base.sh) for the base pacman list.
+- Edit [installer/packages/profiles.sh](installer/packages/profiles.sh) for application presets and Minimal exclusions.
+- Edit [installer/packages/apps.sh](installer/packages/apps.sh) for package names and
   installation order. Ordinary apps share a row for installation and preview. Features
   with extra steps, such as selecting Steam drivers, keep their own functions
-  in `src/setup.sh`. The menu entries live in `SETUP_FEATURES` there.
+  in `installer/src/setup.sh`. The menu entries live in `SETUP_FEATURES` there.
 
-Rebuild after editing `src/`, `lib/` or `packages/` and include the generated
+Rebuild after editing `installer/src/`, `installer/lib/` or `installer/packages/` and include the generated
 scripts with the source changes. The build uses `cmp` from `diffutils`.
 
 ```bash
-./tools/build.sh
-./tools/build.sh --check
-bash tests/build.sh
-bash tests/packages.sh
-bash tests/profiles.sh
-bash tests/dry-run.sh
-bash tests/verify.sh
-bash tests/setup.sh
-bash tests/configs.sh
-bash tests/postinstall.sh
+./installer/tools/build.sh
+./installer/tools/build.sh --check
+bash installer/tests/build.sh
+bash installer/tests/packages.sh
+bash installer/tests/profiles.sh
+bash installer/tests/dry-run.sh
+bash installer/tests/verify.sh
+bash installer/tests/setup.sh
+bash installer/tests/configs.sh
+bash installer/tests/postinstall.sh
 ```
 
 `--check` reports stale or missing installers without replacing them.
@@ -454,7 +469,7 @@ bash tests/postinstall.sh
 The [Installer tests workflow](.github/workflows/tests.yml) runs on pushes and
 pull requests. You can also start it manually from the Actions tab. It checks
 Bash syntax, runs ShellCheck at warning level and executes every script in
-`tests/*.sh`. See [AGENTS.md](AGENTS.md) for the local checks.
+`installer/tests/*.sh`. See [AGENTS.md](AGENTS.md) for the local checks.
 
 ## License
 

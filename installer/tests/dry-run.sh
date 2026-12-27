@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run generated installers in an isolated home and fail on any side effects.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "${tmp:?}"' EXIT
 mkdir "$tmp"/{home,bin,standalone}
@@ -51,6 +51,17 @@ result="$(env -i HOME="$tmp/home" USER=tester PATH="$tmp/bin:$PATH" WALLPAPER_PA
   "$setup" --dry-run --configs-only)"
 [[ "$result" == *'My Pictures/wallpapers'* && "$result" == *'noctalia/settings.toml'* &&
    "$result" != *pacman* && "$result" != *'System backups'* ]] || fail "config-only scope"
+[[ "$result" == *"Local source  $PWD/configs"* ]] || fail "checkout discovery"
+# A standalone installer can use a checkout or a flat configuration directory.
+for source_dir in "$PWD" "$PWD/configs"; do
+  result="$(preview "$tmp/standalone/arch-umbriel-setup.sh" CONFIG_SOURCE_DIR="$source_dir")"
+  [[ "$result" == *"Local source  $PWD/configs"* ]] || fail "explicit source $source_dir"
+done
+mkdir -p "$tmp/legacy/wallpapers"
+cp -R configs/{alacritty,umbriel,noctalia,luciole} "$tmp/legacy/"
+cp "$setup" "$tmp/legacy/setup"
+result="$(preview "$tmp/legacy/setup")"
+[[ "$result" == *"Local source  $tmp/legacy"* ]] || fail "legacy checkout discovery"
 if preview "$setup" CONFIG_SOURCE_DIR="$tmp/missing" >/dev/null 2>&1; then fail "missing source accepted"; fi
 [[ -z "$(find "$tmp/home" -mindepth 1 -print -quit)" ]] || fail "unexpected writes or blocked commands"
 echo "Dry-run tests passed"

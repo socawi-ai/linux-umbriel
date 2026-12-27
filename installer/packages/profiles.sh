@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Profiles set application defaults once, before the optional checklist.
-# Boot, snapshots and login have their own defaults in src/setup.sh.
+# Boot, snapshots and login have their own defaults in installer/src/setup.sh.
 apply_profile() {
   local entry tag var enabled
   SETUP_PROFILE="${SETUP_PROFILE:-full}"

@@ -10,7 +10,7 @@ if [[ -n "${CONFIG_SOURCE_DIR:-}" ]]; then
   CONFIG_SOURCE_DIR_WAS_SET=1
 else
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
-  if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/umbriel/config.toml" ]]; then
+  if [[ -n "$SCRIPT_DIR" && ( -d "$SCRIPT_DIR/configs/umbriel" || -f "$SCRIPT_DIR/umbriel/config.toml" ) ]]; then
     CONFIG_SOURCE_DIR="$SCRIPT_DIR"
     CONFIG_SOURCE_DIR_WAS_SET=1
   fi
@@ -18,6 +18,16 @@ fi
 CONFIG_REPO_BRANCH="${CONFIG_REPO_BRANCH:-main}"
 CONFIG_REPO_DIR="${CONFIG_REPO_DIR:-$HOME/.cache/arch-umbriel-setup/linux-umbriel}"
 CONFIG_SOURCE_DIR="${CONFIG_SOURCE_DIR:-$CONFIG_REPO_DIR}"
+# Keep the checkout root for the post-install command. Older checkouts and
+# explicit paths to configs/ already contain the application folders.
+resolve_config_files() {
+  CONFIG_FILES_DIR="$CONFIG_SOURCE_DIR"
+  if [[ -d "$CONFIG_SOURCE_DIR/configs" ]]; then
+    CONFIG_FILES_DIR="$CONFIG_SOURCE_DIR/configs"
+  fi
+}
+resolve_config_files
+
 ASSUME_YES="${ASSUME_YES:-1}"
 # More packages from the official repos, space-separated.
 EXTRA_PACMAN_PACKAGES="${EXTRA_PACMAN_PACKAGES:-}"
@@ -375,7 +385,7 @@ Options:
                   (same as PROGRESS_UI=0; --verbose is an old name for it)
   -h, --help      Show this help and exit
 
-See the src/setup.sh and packages/apps.sh sections of this script for environment variables.
+See the installer/src/setup.sh and installer/packages/apps.sh sections of this script for environment variables.
 EOF
 }
 
@@ -1525,21 +1535,22 @@ clone_or_update_config_repo() {
 
   clone_or_update_git_repo "$CONFIG_REPO_URL" "$CONFIG_REPO_DIR" "$CONFIG_REPO_BRANCH"
   CONFIG_SOURCE_DIR="$CONFIG_REPO_DIR"
+  resolve_config_files
   record_change "Cloned or updated config repository $CONFIG_REPO_URL branch $CONFIG_REPO_BRANCH."
 }
 
 verify_config_source() {
-  [[ -d "$CONFIG_SOURCE_DIR" ]] || die "Config source directory does not exist: $CONFIG_SOURCE_DIR"
+  [[ -d "$CONFIG_FILES_DIR" ]] || die "Config source directory does not exist: $CONFIG_FILES_DIR"
 
   local missing=()
-  [[ -f "$CONFIG_SOURCE_DIR/alacritty/alacritty.toml" ]] || missing+=("alacritty/alacritty.toml")
-  [[ -f "$CONFIG_SOURCE_DIR/umbriel/config.toml" ]] || missing+=("umbriel/config.toml")
-  [[ -f "$CONFIG_SOURCE_DIR/luciole/config.toml" ]] || missing+=("luciole/config.toml")
-  [[ -f "$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE" ]] || missing+=("noctalia/$NOCTALIA_CONFIG_FILE")
-  [[ -d "$CONFIG_SOURCE_DIR/wallpapers" ]] || missing+=("wallpapers/")
+  [[ -f "$CONFIG_FILES_DIR/alacritty/alacritty.toml" ]] || missing+=("alacritty/alacritty.toml")
+  [[ -f "$CONFIG_FILES_DIR/umbriel/config.toml" ]] || missing+=("umbriel/config.toml")
+  [[ -f "$CONFIG_FILES_DIR/luciole/config.toml" ]] || missing+=("luciole/config.toml")
+  [[ -f "$CONFIG_FILES_DIR/noctalia/$NOCTALIA_CONFIG_FILE" ]] || missing+=("noctalia/$NOCTALIA_CONFIG_FILE")
+  [[ -d "$CONFIG_FILES_DIR/wallpapers" ]] || missing+=("wallpapers/")
 
   if ((${#missing[@]})); then
-    die "Config source $CONFIG_SOURCE_DIR is missing required content: ${missing[*]}"
+    die "Config source $CONFIG_FILES_DIR is missing required content: ${missing[*]}"
   fi
 
   log "Verified config source contains alacritty/, umbriel/, luciole/, noctalia/$NOCTALIA_CONFIG_FILE, and wallpapers/."
@@ -1639,13 +1650,13 @@ install_user_configs() {
   trap 'cleanup_config_update; stop_progress' EXIT
 
   [[ "$NOCTALIA_CONFIG_FILE" != */* ]] || die "Expected a Noctalia settings filename."
-  cp -a -- "$CONFIG_SOURCE_DIR"/{alacritty,umbriel} "$CONFIG_STAGE/"
+  cp -a -- "$CONFIG_FILES_DIR"/{alacritty,umbriel} "$CONFIG_STAGE/"
   # Never edit through a repository link while preparing machine overrides.
   unsupported="$(find "$CONFIG_STAGE" ! -type d ! -type f -print -quit)"
   [[ -z "$unsupported" ]] || die "Expected a regular config file or directory: $unsupported"
   mkdir "$CONFIG_STAGE"/{luciole,noctalia}
-  install -m 0644 "$CONFIG_SOURCE_DIR/luciole/config.toml" "$CONFIG_STAGE/luciole/config.toml"
-  install -m 0644 "$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE" "$CONFIG_STAGE/noctalia/$NOCTALIA_CONFIG_FILE"
+  install -m 0644 "$CONFIG_FILES_DIR/luciole/config.toml" "$CONFIG_STAGE/luciole/config.toml"
+  install -m 0644 "$CONFIG_FILES_DIR/noctalia/$NOCTALIA_CONFIG_FILE" "$CONFIG_STAGE/noctalia/$NOCTALIA_CONFIG_FILE"
   use_installed_cursor_theme "$CONFIG_STAGE/umbriel"
   configure_noctalia_settings "$CONFIG_STAGE/noctalia/$NOCTALIA_CONFIG_FILE" "$wallpaper_dir"
   stage_wallpapers "$wallpaper_dir" "$cache"
@@ -1706,7 +1717,7 @@ noctalia_plugin_ids() {
 # running, as when the script is run from the desktop; otherwise the
 # command is listed in the next steps.
 enable_noctalia_plugins() {
-  local settings="$CONFIG_SOURCE_DIR/noctalia/$NOCTALIA_CONFIG_FILE" id
+  local settings="$CONFIG_FILES_DIR/noctalia/$NOCTALIA_CONFIG_FILE" id
   local -a ids=()
   mapfile -t ids < <(noctalia_plugin_ids "$settings")
   ((${#ids[@]})) || return 0
@@ -1856,7 +1867,7 @@ localized_pictures_dir() {
 }
 
 stage_wallpapers() {
-  local dest="$1" cache="$2" source="$CONFIG_SOURCE_DIR/wallpapers"
+  local dest="$1" cache="$2" source="$CONFIG_FILES_DIR/wallpapers"
   local archive="$source/$WALLPAPER_ARCHIVE_NAME" dir="$CONFIG_STAGE/wallpapers" digest unsupported
   if [[ -f "$archive" ]]; then
     digest="$(sha256sum <"$archive")"

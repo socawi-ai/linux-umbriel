@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the generated package lists without calling pacman, paru or sudo.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export GODOT_PACKAGE=godot-mono VSCODE_PACKAGE=custom-code
 export EXTRA_PACMAN_PACKAGES='one two' EXTRA_AUR_PACKAGES='three four'
 # shellcheck source=/dev/null

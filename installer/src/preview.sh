@@ -121,7 +121,7 @@ preview_configs() {
   printf '\nConfiguration and wallpaper targets\n'
   if [[ "$CONFIG_SOURCE_DIR_WAS_SET" == 1 ]]; then
     verify_config_source
-    printf '  Local source  %s\n' "$CONFIG_SOURCE_DIR"
+    printf '  Local source  %s\n' "$CONFIG_FILES_DIR"
   else
     printf '  Would fetch branch %s into %s. Remote content not checked.\n' "$CONFIG_REPO_BRANCH" "$CONFIG_REPO_DIR"
   fi

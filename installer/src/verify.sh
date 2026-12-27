@@ -250,7 +250,7 @@ verify_config_file() {
 
 verify_wallpapers() {
   local dir cache="$HOME/.cache/arch-umbriel-setup/wallpapers.sha256"
-  local archive="$CONFIG_SOURCE_DIR/wallpapers/$WALLPAPER_ARCHIVE_NAME"
+  local archive="$CONFIG_FILES_DIR/wallpapers/$WALLPAPER_ARCHIVE_NAME"
   local count output name missing=()
   dir="$(localized_pictures_dir)/$WALLPAPER_SUBDIR"
   if [[ ! -d "$dir" || ! -r "$dir" || ! -x "$dir" ]]; then

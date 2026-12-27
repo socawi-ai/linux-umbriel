@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # No package installs, network access, service changes or privileged commands.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 unset SSH_TTY SSH_CONNECTION SSH_CLIENT
 # shellcheck source=/dev/null
 source <(sed '/^main "\$@"$/d' arch-umbriel-postinstall.sh)

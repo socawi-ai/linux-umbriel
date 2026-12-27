@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise installer helpers without touching the host's boot files or backups.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 # shellcheck source=/dev/null
 source <(sed '/^main "\$@"$/d' arch-umbriel-setup.sh)
 trap - ERR

@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # Run the real config-only flow with a disposable checkout, home and archive.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "${tmp:?}"' EXIT
 export HOME="$tmp/home with spaces" TMPDIR="$tmp/work" CONFIG_SOURCE_DIR="$tmp/repo"
+files="$CONFIG_SOURCE_DIR/configs"
 export WALLPAPER_PARENT_DIR="$HOME/Pictures" NOCTALIA_WALLPAPER_MONITORS=DP-1
 export SYSTEM_BACKUP_ROOT="$tmp/system/run" NOCTALIA_WALLPAPER_FILE=first.jpg
-mkdir -p "$HOME/.config/umbriel/cfg" "$TMPDIR" "$CONFIG_SOURCE_DIR/wallpapers" "$tmp/images"
-cp -a alacritty umbriel noctalia luciole "$CONFIG_SOURCE_DIR/"
+mkdir -p "$HOME/.config/umbriel/cfg" "$TMPDIR" "$files/wallpapers" "$tmp/images"
+cp -a configs/{alacritty,umbriel,noctalia,luciole} "$files/"
 echo '# local' >"$HOME/.config/umbriel/cfg/machine.toml"
 echo '# display' >"$HOME/.config/umbriel/outputs.toml"
 echo 'first' >"$tmp/images/first.jpg"
 echo 'second' >"$tmp/images/second.jpg"
-archive="$CONFIG_SOURCE_DIR/wallpapers/wallpapers.tar.xz"
+archive="$files/wallpapers/wallpapers.tar.xz"
 tar -cJf "$archive" -C "$tmp/images" .
 fail() { echo "FAIL: $*" >&2; cat "$tmp/log" >&2; exit 1; }
 
@@ -63,34 +64,34 @@ tar -cJf "$archive" -C "$tmp/images" .
 deploy archive || fail archive
 [[ "$(<"$pictures/first.jpg")" == updated && "$(<"$pictures/mine.jpg")" == personal ]] || fail "changed archive"
 
-echo '# changed' >>"$CONFIG_SOURCE_DIR/alacritty/alacritty.toml"
-echo '# new' >"$CONFIG_SOURCE_DIR/umbriel/new.toml"
-echo '# changed' >>"$CONFIG_SOURCE_DIR/luciole/config.toml"
+echo '# changed' >>"$files/alacritty/alacritty.toml"
+echo '# new' >"$files/umbriel/new.toml"
+echo '# changed' >>"$files/luciole/config.toml"
 if deploy reject; then fail "validator ignored"; fi
 grep -q 'umbriel rejected' "$tmp/log" || fail "wrong validation error"
 [[ ! -e "$tmp/backups/reject" ]] || fail "backups before validation"
 if deploy rollback; then fail "activation failure ignored"; fi
 grep -q 'Rolled back' "$tmp/log" || fail "rollback missing"
-cmp alacritty/alacritty.toml "$terminal" || fail "original not restored"
+cmp configs/alacritty/alacritty.toml "$terminal" || fail "original not restored"
 [[ ! -e "$HOME/.config/umbriel/new.toml" ]] || fail "new file not removed"
 [[ -z "$(find "$HOME" -name '.umbriel-update.*')" && -z "$(ls -A "$TMPDIR")" ]] || fail "temporary files leaked"
 
 deploy retry || fail retry
-cmp "$CONFIG_SOURCE_DIR/alacritty/alacritty.toml" "$terminal" || fail retry
+cmp "$files/alacritty/alacritty.toml" "$terminal" || fail retry
 [[ "$(<"$HOME/.config/umbriel/cfg/machine.toml")" == '# local' && "$(<"$HOME/.config/umbriel/outputs.toml")" == '# display' ]] || fail "lost local settings"
 if python3 -I -c 'import tomllib' 2>/dev/null; then
-  echo 'bad = [' >>"$CONFIG_SOURCE_DIR/alacritty/alacritty.toml"
+  echo 'bad = [' >>"$files/alacritty/alacritty.toml"
   if deploy syntax; then fail "malformed TOML accepted"; fi
   grep -q 'Invalid staged TOML' "$tmp/log" || fail "wrong TOML error"
-  cp "$terminal" "$CONFIG_SOURCE_DIR/alacritty/alacritty.toml"
-  mv "$CONFIG_SOURCE_DIR/umbriel/cfg/input.toml" "$tmp/input.toml"
+  cp "$terminal" "$files/alacritty/alacritty.toml"
+  mv "$files/umbriel/cfg/input.toml" "$tmp/input.toml"
   if deploy incomplete; then fail "missing include accepted"; fi
   grep -q 'Missing required Umbriel include' "$tmp/log" || fail "wrong include error"
-  mv "$tmp/input.toml" "$CONFIG_SOURCE_DIR/umbriel/cfg/input.toml"
+  mv "$tmp/input.toml" "$files/umbriel/cfg/input.toml"
 fi
 mv "$archive" "$tmp/saved.tar.xz"
-cp "$tmp/images/"*.jpg "$CONFIG_SOURCE_DIR/wallpapers/"
-echo loose >"$CONFIG_SOURCE_DIR/wallpapers/first.jpg"
+cp "$tmp/images/"*.jpg "$files/wallpapers/"
+echo loose >"$files/wallpapers/first.jpg"
 deploy loose || fail "loose wallpapers"
 [[ "$(<"$pictures/first.jpg")" == loose ]] || fail "loose image missing"
 mv "$tmp/saved.tar.xz" "$archive"

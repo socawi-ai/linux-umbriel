@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the standalone verifier against a temporary desktop and query-only tools.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "${tmp:?}"' EXIT
 home="$tmp/test home"
@@ -9,14 +9,14 @@ wall="$home/Pictures/wallpapers"
 cache="$home/.cache/arch-umbriel-setup"
 mkdir -p "$tmp/bin" "$home/.config" "$home/.local/state/noctalia" "$wall" "$cache"
 cp arch-umbriel-setup.sh "$tmp/setup"
-cp -R alacritty umbriel luciole "$home/.config/"
-cp noctalia/settings.toml "$home/.local/state/noctalia/"
+cp -R configs/{alacritty,umbriel,luciole} "$home/.config/"
+cp configs/noctalia/settings.toml "$home/.local/state/noctalia/"
 echo default >"$wall/vpoem3.jpg"
 echo other >"$wall/other.jpg"
 (cd "$wall" && sha256sum ./*.jpg) >"$cache/wallpapers.sha256"
 echo '/Arch Linux' >"$tmp/limine.conf"
 # shellcheck source=/dev/null
-source packages/base.sh
+source installer/packages/base.sh
 printf '%s\n' "${BASE_PACKAGES[@]}" umbriel xdg-desktop-portal-umbriel luciole noctalia \
   steam gamescope lact gamemode lib32-gamemode mangohud goverlay lib32-mangohud \
   zen-browser-bin heroic-games-launcher-bin game-devices-udev protonup-qt test-driver \
